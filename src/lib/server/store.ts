@@ -167,11 +167,30 @@ export async function readEvening(): Promise<Database> {
   };
 }
 
+export async function findGuestByName(name: string): Promise<StoredGuest | null> {
+  const { data, error } = await supabase().from("guests").select("id, name").ilike("name", name);
+  fail(error);
+  const match = (data ?? []).find(
+    (row) => row.name.localeCompare(name, undefined, { sensitivity: "accent" }) === 0,
+  );
+  return match ? { id: match.id, name: match.name } : null;
+}
+
 export async function createGuest(name: string): Promise<StoredGuest> {
   const guest = { id: randomUUID(), name };
   const { error } = await supabase().from("guests").insert(guest);
   fail(error);
   return guest;
+}
+
+export async function renameGuest(id: string, name: string): Promise<StoredGuest | null> {
+  const db = supabase();
+  const guest = await db.from("guests").update({ name }).eq("id", id).select("id, name").maybeSingle();
+  fail(guest.error);
+  if (!guest.data) return null;
+  const submissions = await db.from("submissions").update({ guest_name: name }).eq("guest_id", id);
+  fail(submissions.error);
+  return guest.data as StoredGuest;
 }
 
 export async function setPhase(phase: PhaseId) {

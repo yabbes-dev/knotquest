@@ -7,6 +7,7 @@ import { remindersSupported, resumeReminders, startReminders } from "@/lib/remin
 import type { EveningState, GuestSession, Submission } from "@/lib/types";
 
 const GUEST_KEY = "card-guest";
+const STAY_KEY = "card-stay-welcome";
 const NUDGE_SEEN = "card-nudge-seen";
 const INSTALL_SKIP = "card-install-skip";
 
@@ -24,6 +25,9 @@ export function GuestApp() {
   const [seenNudge, setSeenNudge] = useState<string | null>(null);
   const [remindersOffer, setRemindersOffer] = useState(false);
   const [install, setInstall] = useState<"safari" | "inapp" | "ready">("ready");
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [atHome, setAtHome] = useState(false);
+  const [loggingIn, setLoggingIn] = useState(false);
 
   const load = useCallback(async () => {
     const response = await fetch("/api/state", { cache: "no-store" });
@@ -46,7 +50,11 @@ export function GuestApp() {
       if (raw) {
         try {
           const parsed = JSON.parse(raw) as GuestSession;
-          if (parsed?.id && parsed?.name) setGuest(parsed);
+          if (parsed?.id && parsed?.name) {
+            setGuest(parsed);
+            setName(parsed.name);
+            setAtHome(sessionStorage.getItem(STAY_KEY) !== "1");
+          }
         } catch {
           localStorage.removeItem(GUEST_KEY);
         }
@@ -118,25 +126,76 @@ export function GuestApp() {
     });
   }
 
-  async function saveName(event: React.FormEvent) {
-    event.preventDefault();
-    const reminders = startReminders();
+  async function claimName() {
+    const trimmed = name.trim().replace(/\s+/g, " ");
+    if (!trimmed) {
+      setError("Enter your name.");
+      return null;
+    }
+    if (guest && guest.name.localeCompare(trimmed, undefined, { sensitivity: "accent" }) === 0) return guest;
     setSavingName(true);
     setError(null);
     try {
       const response = await fetch("/api/guests", {
-        method: "POST",
+        method: guest ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name }),
+        body: JSON.stringify(guest ? { id: guest.id, name: trimmed } : { name: trimmed }),
       });
       const payload = (await response.json()) as GuestSession & { error?: string };
       if (!response.ok || !payload.id) {
-        setError(payload.error ?? "Use your first name.");
+        setError(payload.error ?? "Enter your name.");
+        return null;
+      }
+      const next = { id: payload.id, name: payload.name };
+      localStorage.setItem(GUEST_KEY, JSON.stringify(next));
+      setGuest(next);
+      setName(next.name);
+      return next;
+    } catch {
+      setError("Can't reach the wedding just now. Try again in a moment.");
+      return null;
+    } finally {
+      setSavingName(false);
+    }
+  }
+
+  function logOut() {
+    localStorage.removeItem(GUEST_KEY);
+    sessionStorage.removeItem(STAY_KEY);
+    setGuest(null);
+    setAtHome(false);
+    setName("");
+    setProfileOpen(false);
+    setCapturing(null);
+    setWritingCustom(false);
+    setLoggingIn(false);
+    setError(null);
+  }
+
+  async function logIn(event: React.FormEvent) {
+    event.preventDefault();
+    const trimmed = name.trim().replace(/\s+/g, " ");
+    if (!trimmed) {
+      setError("Enter your name.");
+      return;
+    }
+    setSavingName(true);
+    setError(null);
+    const reminders = startReminders();
+    try {
+      const response = await fetch(`/api/guests?name=${encodeURIComponent(trimmed)}`, { cache: "no-store" });
+      const payload = (await response.json()) as GuestSession & { error?: string };
+      if (!response.ok || !payload.id) {
+        setError(payload.error ?? "We don't have that name.");
         return;
       }
       const next = { id: payload.id, name: payload.name };
       localStorage.setItem(GUEST_KEY, JSON.stringify(next));
       setGuest(next);
+      setName(next.name);
+      sessionStorage.removeItem(STAY_KEY);
+      setLoggingIn(false);
+      setAtHome(true);
     } catch {
       setError("Can't reach the wedding just now. Try again in a moment.");
     } finally {
@@ -145,6 +204,34 @@ export function GuestApp() {
         setRemindersOffer(remindersSupported() && Notification.permission === "default");
       });
     }
+  }
+
+  async function saveName(event: React.FormEvent) {
+    event.preventDefault();
+    if (!name.trim() || !selfie) return;
+    const reminders = startReminders();
+    const saved = await claimName();
+    if (!saved) return;
+    sessionStorage.removeItem(STAY_KEY);
+    setAtHome(true);
+    void reminders.then(() => {
+      setRemindersOffer(remindersSupported() && Notification.permission === "default");
+    });
+  }
+
+  async function beginSelfie() {
+    if (!name.trim()) {
+      setError("Enter your name.");
+      return;
+    }
+    const reminders = startReminders();
+    const saved = await claimName();
+    if (!saved) return;
+    sessionStorage.setItem(STAY_KEY, "1");
+    startTransition(() => setCapturing("selfie"));
+    void reminders.then(() => {
+      setRemindersOffer(remindersSupported() && Notification.permission === "default");
+    });
   }
 
   const nudge =
@@ -189,55 +276,7 @@ export function GuestApp() {
     );
   }
 
-  if (!guest) {
-    return (
-      <main className="paper">
-        {notice}
-        {reminders}
-        <form className="sheet name-form" onSubmit={(event) => void saveName(event)}>
-          <p className="kicker">Welcome</p>
-          <p className="prompt">Welcome to the wedding</p>
-          <label className="field-label" htmlFor="guest-name">
-            Your name
-          </label>
-          <input
-            id="guest-name"
-            className="name-input"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            autoComplete="given-name"
-            autoCapitalize="words"
-            enterKeyHint="done"
-            maxLength={24}
-            required
-          />
-          {error ? <p className="quiet">{error}</p> : null}
-          <button className="text-action" type="submit" disabled={savingName}>
-            {savingName ? "One moment" : "Continue"}
-          </button>
-          <p className="fine">
-            {"Next is a selfie of what you're wearing, then a few photos. They may be shown on the screen tonight."}
-          </p>
-        </form>
-      </main>
-    );
-  }
-
-  if (!state) {
-    return (
-      <main className="paper">
-        {notice}
-        {reminders}
-        <div className="sheet">
-          <p className="kicker">Welcome</p>
-          <p className="prompt">Welcome to the wedding</p>
-          <p className="quiet">{error ?? "One moment."}</p>
-        </div>
-      </main>
-    );
-  }
-
-  if (showSelfieCamera) {
+  if (showSelfieCamera && guest) {
     return (
       <main className="paper">
         {notice}
@@ -257,20 +296,120 @@ export function GuestApp() {
     );
   }
 
-  if (!selfie) {
+  if (!atHome || !guest) {
+    if (loggingIn) {
+      return (
+        <main className="paper">
+          {notice}
+          {reminders}
+          <form className="sheet name-form" onSubmit={(event) => void logIn(event)}>
+            <p className="kicker">Welcome</p>
+            <p className="prompt">Already joined the party?</p>
+            <label className="field-label" htmlFor="guest-name">
+              Your name
+            </label>
+            <input
+              id="guest-name"
+              className="name-input"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              autoComplete="given-name"
+              autoCapitalize="words"
+              enterKeyHint="done"
+              maxLength={24}
+            />
+            {error ? <p className="quiet">{error}</p> : null}
+            <button className="arrow-button" type="submit" disabled={!name.trim() || savingName} aria-label="Login">
+              <ArrowIcon />
+            </button>
+            <button
+              type="button"
+              className="text-action"
+              onClick={() => {
+                setLoggingIn(false);
+                setError(null);
+              }}
+            >
+              Back
+            </button>
+          </form>
+        </main>
+      );
+    }
+
+    return (
+      <main className="paper">
+        {notice}
+        {reminders}
+        <form className="sheet name-form" onSubmit={(event) => void saveName(event)}>
+          <p className="kicker">Welcome</p>
+          <p className="prompt">Welcome to the wedding</p>
+          <label className="field-label" htmlFor="guest-name">
+            Your name
+          </label>
+          <input
+            id="guest-name"
+            className="name-input"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            autoComplete="given-name"
+            autoCapitalize="words"
+            enterKeyHint="done"
+            maxLength={24}
+          />
+          {error ? <p className="quiet">{error}</p> : null}
+          <div className="ootd">
+            <p className="field-label">OOTD</p>
+            {selfie ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="ootd-photo" src={selfie.url} alt="" />
+            ) : (
+              <button
+                className="ootd-slot"
+                type="button"
+                disabled={savingName}
+                onClick={() => void beginSelfie()}
+              >
+                <span>Take the selfie</span>
+              </button>
+            )}
+          </div>
+          <button
+            className="arrow-button"
+            type="submit"
+            disabled={!name.trim() || !selfie || savingName}
+            aria-label="Continue"
+          >
+            <ArrowIcon />
+          </button>
+          <p className="fine">The photos may be shown on the screen tonight.</p>
+          <p className="login-note">
+            Already joined the party?{" "}
+            <button
+              type="button"
+              className="text-action"
+              onClick={() => {
+                setLoggingIn(true);
+                setError(null);
+              }}
+            >
+              Login
+            </button>
+          </p>
+        </form>
+      </main>
+    );
+  }
+
+  if (!state) {
     return (
       <main className="paper">
         {notice}
         {reminders}
         <div className="sheet">
           <p className="kicker">Welcome</p>
-          <p className="prompt">{"A selfie of what you're wearing"}</p>
-          <p className="guest-name">{guest.name}</p>
-          {error ? <p className="quiet">{error}</p> : null}
-          <button type="button" className="text-action" onClick={() => startTransition(() => setCapturing("selfie"))}>
-            Take the selfie
-          </button>
-          <p className="fine">This sits next to your name when a photo of yours is on the screen.</p>
+          <p className="prompt">Welcome to the wedding</p>
+          <p className="quiet">{error ?? "One moment."}</p>
         </div>
       </main>
     );
@@ -337,11 +476,39 @@ export function GuestApp() {
     <main className="paper">
       {notice}
       {reminders}
-      <div className="sheet">
+      <div className="profile">
+        <button
+          type="button"
+          className="profile-button"
+          aria-expanded={profileOpen}
+          aria-label={guest.name}
+          onClick={() => setProfileOpen((open) => !open)}
+        >
+          {selfie ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={selfie.url} alt="" />
+          ) : (
+            <span className="profile-emoji" aria-hidden>
+              🙂
+            </span>
+          )}
+        </button>
+        {profileOpen ? (
+          <>
+            <button type="button" className="profile-backdrop" aria-label="Close" onClick={() => setProfileOpen(false)} />
+            <div className="profile-menu">
+              <p className="guest-name">{guest.name}</p>
+              <button type="button" className="text-action" onClick={logOut}>
+                Log out
+              </button>
+            </div>
+          </>
+        ) : null}
+      </div>
+      <div className="sheet sheet--home">
         <header className="mast mast--stack">
           <p className="kicker">Welcome</p>
           <p className="welcome-line">Welcome to the wedding</p>
-          <p className="guest-name">{guest.name}</p>
         </header>
         <div className="wells">
           {QUESTS.map((quest) => {
@@ -424,6 +591,21 @@ function HomeScreen({ inApp, onSkip }: { inApp: boolean; onSkip: () => void }) {
         Not now
       </button>
     </div>
+  );
+}
+
+function ArrowIcon() {
+  return (
+    <svg className="arrow-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M4 12h16M14 6l6 6-6 6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
