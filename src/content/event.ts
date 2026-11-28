@@ -30,45 +30,45 @@ export type Quest = {
 export const PHASES: readonly Phase[] = [
   {
     id: "arrival",
-    title: "Find your people",
+    title: "Arrival",
     chapter: "arrival",
     locked: false,
     note: "",
   },
   {
     id: "ceremony",
-    title: "The ceremony",
+    title: "Ceremony",
     chapter: null,
     locked: true,
-    note: "This part is for watching.",
+    note: "Phones down for the ceremony.",
   },
   {
     id: "meal",
-    title: "The table",
+    title: "Dinner",
     chapter: "meal",
     locked: false,
     note: "",
   },
   {
     id: "speeches",
-    title: "The speeches",
+    title: "Speeches",
     chapter: null,
     locked: true,
-    note: "This part is for watching.",
+    note: "Phones down for the speeches.",
   },
   {
     id: "party",
-    title: "The room wakes up",
+    title: "Party",
     chapter: "party",
     locked: false,
     note: "",
   },
   {
     id: "premiere",
-    title: "The premiere",
+    title: "The film",
     chapter: null,
     locked: true,
-    note: "The film is playing in the room.",
+    note: "The film is playing on the screen.",
   },
 ];
 
@@ -76,7 +76,7 @@ export const QUESTS: readonly Quest[] = [
   {
     id: "glance",
     chapter: "arrival",
-    prompt: "The first person who catches your eye.",
+    prompt: "Someone you want to remember.",
     kind: "photo",
   },
   {
@@ -88,7 +88,7 @@ export const QUESTS: readonly Quest[] = [
   {
     id: "arrival-room",
     chapter: "arrival",
-    prompt: "The room, as you walk in.",
+    prompt: "A short clip of the room as you come in.",
     kind: "video",
     seconds: 4,
   },
@@ -101,26 +101,26 @@ export const QUESTS: readonly Quest[] = [
   {
     id: "glass",
     chapter: "meal",
-    prompt: "A glass raised, or the pour.",
+    prompt: "A toast, or a drink being poured.",
     kind: "photo",
   },
   {
     id: "laugh",
     chapter: "meal",
-    prompt: "Someone laughing, not posing.",
+    prompt: "Someone laughing. No need to pose.",
     kind: "photo",
   },
   {
     id: "dance-edge",
     chapter: "party",
-    prompt: "The dance floor, from the edge.",
+    prompt: "A short clip from beside the dance floor.",
     kind: "video",
     seconds: 6,
   },
   {
     id: "detail",
     chapter: "party",
-    prompt: "One detail only you would have noticed.",
+    prompt: "A small detail from the party.",
     kind: "photo",
   },
 ];

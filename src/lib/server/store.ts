@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   isPhaseId,
   phaseById,
@@ -9,9 +9,8 @@ import {
   type QuestKind,
 } from "@/content/event";
 
-const root = path.join(process.cwd(), ".data");
-const dbPath = path.join(root, "db.json");
-const mediaDir = path.join(root, "media");
+const BUCKET = "knotquest";
+const SIGNED_URL_SECONDS = 60 * 60 * 2;
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -27,6 +26,19 @@ export type StoredSubmission = {
   ext: string;
   hidden: boolean;
   createdAt: string;
+};
+
+type EveningRow = { phase: string; audio_path: string | null };
+
+type SubmissionRow = {
+  id: string;
+  guest_id: string;
+  guest_name: string;
+  quest_id: string;
+  kind: QuestKind;
+  storage_path: string;
+  hidden: boolean;
+  created_at: string;
 };
 
 type Database = {
@@ -69,39 +81,42 @@ const CONTENT_TYPE: Record<string, string> = {
   ".aac": "audio/aac",
 };
 
-let chain: Promise<unknown> = Promise.resolve();
+let client: SupabaseClient | null = null;
 
-function locked<T>(task: () => Promise<T>): Promise<T> {
-  const run = chain.then(task, task);
-  chain = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  return run;
-}
-
-function empty(): Database {
-  return { phase: "arrival", guests: [], submissions: [], audioExt: null };
-}
-
-async function readDb(): Promise<Database> {
-  try {
-    const parsed = JSON.parse(await readFile(dbPath, "utf8")) as Database;
-    if (!parsed || !isPhaseId(parsed.phase)) return empty();
-    return {
-      phase: parsed.phase,
-      guests: Array.isArray(parsed.guests) ? parsed.guests : [],
-      submissions: Array.isArray(parsed.submissions) ? parsed.submissions : [],
-      audioExt: typeof parsed.audioExt === "string" ? parsed.audioExt : null,
-    };
-  } catch {
-    return empty();
+function supabase() {
+  if (client) return client;
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) {
+    throw new Error("Supabase is not configured.");
   }
+  client = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  return client;
 }
 
-async function writeDb(db: Database) {
-  await mkdir(root, { recursive: true });
-  await writeFile(dbPath, JSON.stringify(db));
+function fail(error: { message: string } | null): asserts error is null {
+  if (error) throw new Error(error.message);
+}
+
+function extensionOf(storagePath: string | null): string | null {
+  if (!storagePath) return null;
+  const ext = path.extname(storagePath);
+  return ext || null;
+}
+
+function toSubmission(row: SubmissionRow): StoredSubmission {
+  return {
+    id: row.id,
+    guestId: row.guest_id,
+    guestName: row.guest_name,
+    questId: row.quest_id,
+    kind: row.kind,
+    ext: extensionOf(row.storage_path) ?? "",
+    hidden: row.hidden,
+    createdAt: row.created_at,
+  };
 }
 
 export function isUuid(value: string): boolean {
@@ -112,38 +127,46 @@ export function contentTypeFor(ext: string): string {
   return CONTENT_TYPE[ext] ?? "application/octet-stream";
 }
 
-export async function readEvening() {
-  const db = await readDb();
-  return db;
+export async function readEvening(): Promise<Database> {
+  const db = supabase();
+  const evening = await db.from("evening").select("phase, audio_path").eq("id", 1).maybeSingle();
+  fail(evening.error);
+  const guests = await db.from("guests").select("id, name");
+  fail(guests.error);
+  const submissions = await db
+    .from("submissions")
+    .select("id, guest_id, guest_name, quest_id, kind, storage_path, hidden, created_at");
+  fail(submissions.error);
+
+  const phase = evening.data && isPhaseId(evening.data.phase) ? evening.data.phase : "arrival";
+  return {
+    phase,
+    guests: (guests.data ?? []) as StoredGuest[],
+    submissions: ((submissions.data ?? []) as SubmissionRow[]).map(toSubmission),
+    audioExt: extensionOf((evening.data as EveningRow | null)?.audio_path ?? null),
+  };
 }
 
 export async function createGuest(name: string): Promise<StoredGuest> {
-  return locked(async () => {
-    const db = await readDb();
-    const guest = { id: randomUUID(), name };
-    db.guests.push(guest);
-    await writeDb(db);
-    return guest;
-  });
+  const guest = { id: randomUUID(), name };
+  const { error } = await supabase().from("guests").insert(guest);
+  fail(error);
+  return guest;
 }
 
 export async function setPhase(phase: PhaseId) {
-  await locked(async () => {
-    const db = await readDb();
-    db.phase = phase;
-    await writeDb(db);
-  });
+  const { error } = await supabase().from("evening").update({ phase }).eq("id", 1);
+  fail(error);
 }
 
 export async function setHidden(id: string, hidden: boolean): Promise<boolean> {
-  return locked(async () => {
-    const db = await readDb();
-    const submission = db.submissions.find((item) => item.id === id);
-    if (!submission) return false;
-    submission.hidden = hidden;
-    await writeDb(db);
-    return true;
-  });
+  const { data, error } = await supabase()
+    .from("submissions")
+    .update({ hidden })
+    .eq("id", id)
+    .select("id");
+  fail(error);
+  return (data ?? []).length > 0;
 }
 
 const MAX_BYTES = 18 * 1024 * 1024;
@@ -155,98 +178,121 @@ export async function saveSubmission(input: {
   bytes: Buffer;
 }): Promise<{ ok: true; submission: StoredSubmission } | { ok: false; error: string; status: number }> {
   if (!isUuid(input.guestId)) {
-    return { ok: false, error: "Unknown guest.", status: 400 };
+    return { ok: false, error: "We don't have your name. Go back and enter it again.", status: 400 };
   }
   const quest = questById(input.questId);
-  if (!quest) return { ok: false, error: "Unknown quest.", status: 400 };
+  if (!quest) return { ok: false, error: "That one isn't part of tonight.", status: 400 };
   if (input.bytes.length === 0 || input.bytes.length > MAX_BYTES) {
-    return { ok: false, error: "That file is too large to send.", status: 413 };
+    return { ok: false, error: "That file is too big to send.", status: 413 };
   }
 
   const table = quest.kind === "photo" ? PHOTO_EXT : VIDEO_EXT;
   const ext = table[input.type] ?? (quest.kind === "photo" ? ".jpg" : ".webm");
+  const db = supabase();
 
-  return locked(async () => {
-    const db = await readDb();
-    const guest = db.guests.find((item) => item.id === input.guestId);
-    if (!guest) return { ok: false, error: "Unknown guest.", status: 400 };
+  const guest = await db.from("guests").select("id, name").eq("id", input.guestId).maybeSingle();
+  fail(guest.error);
+  if (!guest.data) return { ok: false, error: "We don't have your name. Go back and enter it again.", status: 400 };
 
-    const current = phaseById(db.phase);
-    if (current.locked || current.chapter !== quest.chapter) {
-      return { ok: false, error: "This chapter is closed.", status: 409 };
-    }
+  const evening = await db.from("evening").select("phase").eq("id", 1).maybeSingle();
+  fail(evening.error);
+  const phase = evening.data && isPhaseId(evening.data.phase) ? evening.data.phase : "arrival";
+  const current = phaseById(phase);
+  if (current.locked || current.chapter !== quest.chapter) {
+    return { ok: false, error: "This part of the night is closed.", status: 409 };
+  }
 
-    await mkdir(mediaDir, { recursive: true });
+  const existing = await db
+    .from("submissions")
+    .select("id, storage_path, hidden")
+    .eq("guest_id", input.guestId)
+    .eq("quest_id", quest.id)
+    .maybeSingle();
+  fail(existing.error);
 
-    const existing = db.submissions.find(
-      (item) => item.guestId === guest.id && item.questId === quest.id,
-    );
-    const id = existing?.id ?? randomUUID();
-    if (existing && existing.ext !== ext) {
-      await rm(path.join(mediaDir, `${existing.id}${existing.ext}`), { force: true });
-    }
-
-    await writeFile(path.join(mediaDir, `${id}${ext}`), input.bytes);
-
-    const submission: StoredSubmission = {
-      id,
-      guestId: guest.id,
-      guestName: guest.name,
-      questId: quest.id,
-      kind: quest.kind,
-      ext,
-      hidden: existing?.hidden ?? false,
-      createdAt: new Date().toISOString(),
-    };
-
-    if (existing) {
-      Object.assign(existing, submission);
-    } else {
-      db.submissions.push(submission);
-    }
-    await writeDb(db);
-    return { ok: true, submission };
+  const id = existing.data?.id ?? randomUUID();
+  const storagePath = `${id}${ext}`;
+  const uploaded = await db.storage.from(BUCKET).upload(storagePath, new Uint8Array(input.bytes), {
+    contentType: contentTypeFor(ext),
+    upsert: true,
   });
+  fail(uploaded.error);
+
+  const row = {
+    id,
+    guest_id: guest.data.id,
+    guest_name: guest.data.name,
+    quest_id: quest.id,
+    kind: quest.kind,
+    storage_path: storagePath,
+    hidden: existing.data?.hidden ?? false,
+    created_at: new Date().toISOString(),
+  };
+  const saved = existing.data
+    ? await db.from("submissions").update(row).eq("id", id)
+    : await db.from("submissions").insert(row);
+  fail(saved.error);
+
+  const previous = existing.data?.storage_path;
+  if (previous && previous !== storagePath) {
+    await db.storage.from(BUCKET).remove([previous]);
+  }
+
+  return { ok: true, submission: toSubmission(row) };
 }
 
-export async function mediaFile(id: string): Promise<{ filePath: string; ext: string } | null> {
+async function signedUrl(storagePath: string): Promise<string | null> {
+  const { data, error } = await supabase()
+    .storage.from(BUCKET)
+    .createSignedUrl(storagePath, SIGNED_URL_SECONDS);
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
+}
+
+export async function mediaUrl(id: string): Promise<string | null> {
   if (!isUuid(id)) return null;
-  const db = await readDb();
-  const submission = db.submissions.find((item) => item.id === id);
-  if (!submission) return null;
-  const filePath = path.join(mediaDir, `${submission.id}${submission.ext}`);
-  try {
-    await stat(filePath);
-  } catch {
-    return null;
-  }
-  return { filePath, ext: submission.ext };
+  const { data, error } = await supabase()
+    .from("submissions")
+    .select("storage_path")
+    .eq("id", id)
+    .maybeSingle();
+  fail(error);
+  if (!data?.storage_path) return null;
+  return signedUrl(data.storage_path);
 }
 
 export async function saveAudio(type: string, bytes: Buffer): Promise<boolean> {
   const ext = AUDIO_EXT[type];
   if (!ext || bytes.length === 0 || bytes.length > 20 * 1024 * 1024) return false;
-  return locked(async () => {
-    const db = await readDb();
-    await mkdir(mediaDir, { recursive: true });
-    if (db.audioExt && db.audioExt !== ext) {
-      await rm(path.join(mediaDir, `premiere${db.audioExt}`), { force: true });
-    }
-    await writeFile(path.join(mediaDir, `premiere${ext}`), bytes);
-    db.audioExt = ext;
-    await writeDb(db);
-    return true;
+
+  const db = supabase();
+  const evening = await db.from("evening").select("audio_path").eq("id", 1).maybeSingle();
+  fail(evening.error);
+
+  const storagePath = `audio/premiere${ext}`;
+  const uploaded = await db.storage.from(BUCKET).upload(storagePath, new Uint8Array(bytes), {
+    contentType: contentTypeFor(ext),
+    upsert: true,
   });
+  fail(uploaded.error);
+
+  const saved = await db.from("evening").update({ audio_path: storagePath }).eq("id", 1);
+  fail(saved.error);
+
+  const previous = evening.data?.audio_path;
+  if (previous && previous !== storagePath) {
+    await db.storage.from(BUCKET).remove([previous]);
+  }
+  return true;
 }
 
-export async function audioFile(): Promise<{ filePath: string; ext: string } | null> {
-  const db = await readDb();
-  if (!db.audioExt) return null;
-  const filePath = path.join(mediaDir, `premiere${db.audioExt}`);
-  try {
-    await stat(filePath);
-  } catch {
-    return null;
-  }
-  return { filePath, ext: db.audioExt };
+export async function audioUrl(): Promise<string | null> {
+  const { data, error } = await supabase()
+    .from("evening")
+    .select("audio_path")
+    .eq("id", 1)
+    .maybeSingle();
+  fail(error);
+  if (!data?.audio_path) return null;
+  return signedUrl(data.audio_path);
 }

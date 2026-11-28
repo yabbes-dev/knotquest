@@ -6,13 +6,13 @@ export async function POST(request: Request) {
   try {
     form = await request.formData();
   } catch {
-    return json({ error: "That didn't send." }, 400);
+    return json({ error: "That didn't send. Try again." }, 400);
   }
 
   const guestId = String(form.get("guestId") ?? "");
   const questId = String(form.get("questId") ?? "");
   const file = form.get("file");
-  if (!(file instanceof File)) return json({ error: "Missing the picture." }, 400);
+  if (!(file instanceof File)) return json({ error: "There's no photo to send." }, 400);
 
   const bytes = Buffer.from(await file.arrayBuffer());
   const result = await saveSubmission({

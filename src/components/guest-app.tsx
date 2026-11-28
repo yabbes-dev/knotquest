@@ -70,7 +70,7 @@ export function GuestApp() {
       }
       load()
         .catch(() => {
-          if (!stop) setError("The card can't reach the evening yet.");
+          if (!stop) setError("Can't reach the wedding just now. Try again in a moment.");
         })
         .finally(() => {
           if (!stop) setBooting(false);
@@ -110,10 +110,15 @@ export function GuestApp() {
     QUESTS.filter((quest) => quest.chapter === phase.chapter).every((quest) => mine.has(quest.id));
   const cardDone = QUESTS.every((quest) => mine.has(quest.id));
 
-  let line = phase?.note || "The card will open in a moment.";
-  if (cardDone && phase && !phase.locked) line = "Your card is full. Go be in the room.";
+  let line = phase?.note || "One moment.";
+  if (cardDone && phase && !phase.locked) line = "That's all of them. Enjoy the rest of the night.";
   else if (focus) line = focus.prompt;
-  else if (chapterDone) line = "That's your chapter.";
+  else if (chapterDone) {
+    line =
+      phase?.id === "party"
+        ? "You're done with these. Enjoy the party."
+        : "You're done with this part. The next ones open later.";
+  }
 
   function openCapture(quest: Quest) {
     if (!phase || wellKind(quest, phase, mine) !== "open") return;
@@ -136,20 +141,20 @@ export function GuestApp() {
       });
       const payload = (await response.json()) as GuestSession & { error?: string };
       if (!response.ok || !payload.id) {
-        setError(payload.error ?? "Use a first name.");
+        setError(payload.error ?? "Use your first name.");
         return;
       }
       const next = { id: payload.id, name: payload.name };
       localStorage.setItem(GUEST_KEY, JSON.stringify(next));
       setGuest(next);
     } catch {
-      setError("The card can't reach the evening yet.");
+      setError("Can't reach the wedding just now. Try again in a moment.");
     } finally {
       setSavingName(false);
     }
   }
 
-  if (booting || !phase) {
+  if (booting) {
     return <main className="paper" />;
   }
 
@@ -157,9 +162,10 @@ export function GuestApp() {
     return (
       <main className="paper">
         <form className="sheet name-form" onSubmit={(event) => void saveName(event)}>
-          <p className="kicker">The card</p>
-          <label className="prompt" htmlFor="guest-name">
-            What should we call you?
+          <p className="kicker">Welcome</p>
+          <p className="prompt">Welcome to the wedding</p>
+          <label className="field-label" htmlFor="guest-name">
+            Your name
           </label>
           <input
             id="guest-name"
@@ -174,12 +180,24 @@ export function GuestApp() {
           />
           {error ? <p className="quiet">{error}</p> : null}
           <button className="text-action" type="submit" disabled={savingName}>
-            {savingName ? "One moment" : "That's me"}
+            {savingName ? "One moment" : "Continue"}
           </button>
           <p className="fine">
-            What you capture is shared with the couple, and may be shown in the room.
+            You'll take a few photos and short clips in the app. They go to the couple, and some may be shown on the screen tonight.
           </p>
         </form>
+      </main>
+    );
+  }
+
+  if (!phase) {
+    return (
+      <main className="paper">
+        <div className="sheet">
+          <p className="kicker">Welcome</p>
+          <p className="prompt">Welcome to the wedding</p>
+          <p className="quiet">{error ?? "One moment."}</p>
+        </div>
       </main>
     );
   }
@@ -201,53 +219,68 @@ export function GuestApp() {
     );
   }
 
-  const arrival = QUESTS.filter((quest) => quest.chapter === "arrival");
-  const meal = QUESTS.filter((quest) => quest.chapter === "meal");
-  const party = QUESTS.filter((quest) => quest.chapter === "party");
+  const sections = [
+    { id: "arrival" as const, title: "Arrival", quests: QUESTS.filter((quest) => quest.chapter === "arrival") },
+    { id: "meal" as const, title: "Dinner", quests: QUESTS.filter((quest) => quest.chapter === "meal") },
+    { id: "party" as const, title: "Party", quests: QUESTS.filter((quest) => quest.chapter === "party") },
+  ];
 
   return (
     <main className="paper">
       <div className="sheet">
-        <header className="mast">
+        <header className="mast mast--stack">
           <p className="kicker">{phase.title}</p>
+          <p className="welcome-line">Welcome to the wedding</p>
           <p className="guest-name">{guest.name}</p>
         </header>
         <div className="card">
-          <div className="wells">
-            {[...arrival, ...meal].map((quest) => (
-              <Well
-                key={quest.id}
-                quest={quest}
-                kind={wellKind(quest, phase, mine)}
-                submission={mine.get(quest.id)}
-                current={quest.id === focus?.id}
-                onOpen={() => openCapture(quest)}
-              />
-            ))}
-          </div>
-          <div className="wells wells--pair">
-            {party.map((quest) => (
-              <Well
-                key={quest.id}
-                quest={quest}
-                kind={wellKind(quest, phase, mine)}
-                submission={mine.get(quest.id)}
-                current={quest.id === focus?.id}
-                onOpen={() => openCapture(quest)}
-              />
-            ))}
-          </div>
+          {sections.map((section) => {
+            const waiting = CHAPTER_RANK[section.id] > rankOf(phase).through;
+            return (
+              <section key={section.id} className="chapter" aria-label={section.title}>
+                <h2 className="chapter-title">
+                  {section.title}
+                  {waiting ? (
+                    <>
+                      <LockIcon size={11} />
+                      <span className="sr-only">Locked</span>
+                    </>
+                  ) : null}
+                </h2>
+                <div className={section.id === "party" ? "wells wells--pair" : "wells"}>
+                  {section.quests.map((quest) => (
+                    <Well
+                      key={quest.id}
+                      quest={quest}
+                      kind={wellKind(quest, phase, mine)}
+                      submission={mine.get(quest.id)}
+                      current={quest.id === focus?.id}
+                      onOpen={() => openCapture(quest)}
+                    />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
         </div>
         <p key={line} className="prompt">
           {line}
         </p>
         {focus ? (
           <button type="button" className="text-action" onClick={() => openCapture(focus)}>
-            Open the camera
+            {focus.kind === "video" ? "Record the clip" : "Take the photo"}
           </button>
         ) : null}
         {error ? <p className="quiet">{error}</p> : null}
-        <p className="fine">Ask before a close portrait. Eight moments, then the phone can rest.</p>
+        {phase.id === "premiere" ? null : (
+          <p className="fine">
+            {phase.locked
+              ? "The camera stays closed until this part is over."
+              : openQuests.length > 1
+                ? "Tap another one if you'd rather do that first. Skip any you don't want, and ask before a close photo of someone."
+                : "Skip any you don't want, and ask before a close photo of someone."}
+          </p>
+        )}
       </div>
     </main>
   );
@@ -293,10 +326,26 @@ function Well({
     return <ViewTransition name={`quest-${quest.id}`}>{button}</ViewTransition>;
   }
 
+  const locked = kind === "later" || kind === "past";
+
   return (
     <div className={className} aria-hidden={kind === "later"}>
       {media}
+      {locked ? (
+        <span className="well-lock">
+          <LockIcon />
+        </span>
+      ) : null}
       {kind === "filled" ? <span className="seal" aria-hidden /> : null}
     </div>
+  );
+}
+
+function LockIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg className="lock" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="5" y="11" width="14" height="10" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
   );
 }

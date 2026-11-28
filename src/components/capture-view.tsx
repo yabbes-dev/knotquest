@@ -51,7 +51,7 @@ export function CaptureView({
 
     async function openCamera() {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setError("Open this page in Safari or Chrome to use the camera.");
+        setError("Open this in Safari or Chrome. The camera doesn't work inside WhatsApp or Instagram.");
         return;
       }
       try {
@@ -77,7 +77,7 @@ export function CaptureView({
         setStage("live");
       } catch {
         if (!cancelled) {
-          setError("The camera needs permission. Open this page in Safari or Chrome, then allow it.");
+          setError("Allow the camera, then try again. If you're in WhatsApp or Instagram, open the link in Safari or Chrome.");
         }
       }
     }
@@ -135,7 +135,7 @@ export function CaptureView({
       canvas.toBlob(resolve, "image/jpeg", 0.82);
     });
     if (!blob) {
-      setError("The picture didn't take. Try once more.");
+      setError("That photo didn't take. Try again.");
       return;
     }
     hold(blob);
@@ -151,7 +151,7 @@ export function CaptureView({
   function startRecording() {
     const stream = streamRef.current;
     if (!stream || typeof MediaRecorder === "undefined") {
-      setError("This browser can't record a clip. Open the page in Safari or Chrome.");
+      setError("This browser can't record video. Open the link in Safari or Chrome.");
       return;
     }
     const mime = ["video/mp4", "video/webm;codecs=vp9", "video/webm"].find((type) =>
@@ -203,13 +203,13 @@ export function CaptureView({
       const response = await fetch("/api/submissions", { method: "POST", body });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(payload?.error ?? "It didn't send. The room's network may be busy.");
+        setError(payload?.error ?? "That didn't send. The wifi may be busy. Try again.");
         setStage("review");
         return;
       }
       onSaved();
     } catch {
-      setError("It didn't send. The room's network may be busy.");
+      setError("That didn't send. The wifi may be busy. Try again.");
       setStage("review");
     }
   }
@@ -232,6 +232,15 @@ export function CaptureView({
       <p key={quest.id} className="prompt">
         {quest.prompt}
       </p>
+      {stage === "review" || stage === "sending" ? null : (
+        <p className="quiet">
+          {quest.kind === "photo"
+            ? "Tap the button when you're ready."
+            : stage === "recording"
+              ? "Tap again to stop, or let it finish."
+              : `Tap once. It records for ${quest.seconds} seconds.`}
+        </p>
+      )}
       <ViewTransition name={transitionName}>
       <div className="viewfinder">
         {reviewUrl && quest.kind === "photo" ? (
@@ -259,7 +268,7 @@ export function CaptureView({
             Retake
           </button>
           <button type="button" className="text-action" onClick={() => void keep()} disabled={stage === "sending"}>
-            {stage === "sending" ? "Sending" : "Keep this"}
+            {stage === "sending" ? "Saving" : "Keep it"}
           </button>
         </div>
       ) : (
@@ -269,13 +278,15 @@ export function CaptureView({
             className={stage === "recording" ? "shutter shutter--recording" : "shutter"}
             onClick={onShutter}
             disabled={shutterDisabled}
-            aria-label={quest.kind === "video" && stage === "recording" ? "Stop clip" : "Capture"}
+            aria-label={
+              quest.kind === "video" ? (stage === "recording" ? "Stop" : "Record") : "Take photo"
+            }
           />
         </div>
       )}
       {stage !== "recording" && stage !== "sending" ? (
         <button type="button" className="text-action" onClick={onClose}>
-          Back to the card
+          Back
         </button>
       ) : null}
     </section>

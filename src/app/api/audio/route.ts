@@ -1,14 +1,19 @@
 import type { NextRequest } from "next/server";
 import { atRequest, json } from "@/lib/server/http";
 import { isHostRequest } from "@/lib/server/host";
-import { audioFile, contentTypeFor, saveAudio } from "@/lib/server/store";
-import { streamFile } from "@/lib/server/stream";
+import { audioUrl, saveAudio } from "@/lib/server/store";
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   await atRequest();
-  const file = await audioFile();
-  if (!file) return json({ error: "No song yet." }, 404);
-  return streamFile(request, file.filePath, contentTypeFor(file.ext));
+  const url = await audioUrl();
+  if (!url) return json({ error: "No song yet." }, 404);
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: url,
+      "Cache-Control": "no-store",
+    },
+  });
 }
 
 export async function POST(request: NextRequest) {

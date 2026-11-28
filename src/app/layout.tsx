@@ -24,8 +24,8 @@ const general = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "The card",
-  description: "A card of moments for the wedding.",
+  title: "The wedding",
+  description: "Welcome to the wedding.",
   robots: { index: false, follow: false },
 };
 
