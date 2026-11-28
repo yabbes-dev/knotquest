@@ -1,12 +1,7 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import {
-  isPhaseId,
-  questById,
-  type PhaseId,
-  type QuestKind,
-} from "@/content/event";
+import { questById, type QuestKind } from "@/content/event";
 import { PHOTO_DWELL, photoSeconds } from "@/lib/dwell";
 
 const BUCKET = "knotquest";
@@ -30,8 +25,6 @@ export type StoredSubmission = {
 };
 
 type EveningRow = {
-  phase: string;
-  audio_path: string | null;
   photo_seconds: number | null;
   nudge_text: string | null;
   nudge_at: string | null;
@@ -50,10 +43,8 @@ type SubmissionRow = {
 };
 
 type Database = {
-  phase: PhaseId;
   guests: StoredGuest[];
   submissions: StoredSubmission[];
-  audioExt: string | null;
   photoSeconds: number;
   nudgeText: string | null;
   nudgeAt: string | null;
@@ -71,14 +62,6 @@ const VIDEO_EXT: Record<string, string> = {
   "video/quicktime": ".mov",
 };
 
-const AUDIO_EXT: Record<string, string> = {
-  "audio/mpeg": ".mp3",
-  "audio/mp4": ".m4a",
-  "audio/wav": ".wav",
-  "audio/x-wav": ".wav",
-  "audio/aac": ".aac",
-};
-
 const CONTENT_TYPE: Record<string, string> = {
   ".jpg": "image/jpeg",
   ".png": "image/png",
@@ -86,10 +69,6 @@ const CONTENT_TYPE: Record<string, string> = {
   ".mp4": "video/mp4",
   ".webm": "video/webm",
   ".mov": "video/quicktime",
-  ".mp3": "audio/mpeg",
-  ".m4a": "audio/mp4",
-  ".wav": "audio/wav",
-  ".aac": "audio/aac",
 };
 
 let client: SupabaseClient | null = null;
@@ -143,7 +122,7 @@ export async function readEvening(): Promise<Database> {
   const db = supabase();
   const evening = await db
     .from("evening")
-    .select("phase, audio_path, photo_seconds, nudge_text, nudge_at")
+    .select("photo_seconds, nudge_text, nudge_at")
     .eq("id", 1)
     .maybeSingle();
   fail(evening.error);
@@ -155,12 +134,9 @@ export async function readEvening(): Promise<Database> {
   fail(submissions.error);
 
   const row = evening.data as EveningRow | null;
-  const phase = row && isPhaseId(row.phase) ? row.phase : "arrival";
   return {
-    phase,
     guests: (guests.data ?? []) as StoredGuest[],
     submissions: ((submissions.data ?? []) as SubmissionRow[]).map(toSubmission),
-    audioExt: extensionOf(row?.audio_path ?? null),
     photoSeconds: photoSeconds(row?.photo_seconds) ?? PHOTO_DWELL.fallback,
     nudgeText: row?.nudge_text?.trim() || null,
     nudgeAt: row?.nudge_at ?? null,
@@ -191,11 +167,6 @@ export async function renameGuest(id: string, name: string): Promise<StoredGuest
   const submissions = await db.from("submissions").update({ guest_name: name }).eq("guest_id", id);
   fail(submissions.error);
   return guest.data as StoredGuest;
-}
-
-export async function setPhase(phase: PhaseId) {
-  const { error } = await supabase().from("evening").update({ phase }).eq("id", 1);
-  fail(error);
 }
 
 export async function setPhotoSeconds(seconds: number) {
@@ -243,6 +214,20 @@ export async function setHidden(id: string, hidden: boolean): Promise<boolean> {
   return (data ?? []).length > 0;
 }
 
+export async function deleteSubmission(id: string): Promise<boolean> {
+  const db = supabase();
+  const existing = await db.from("submissions").select("id, storage_path").eq("id", id).maybeSingle();
+  fail(existing.error);
+  if (!existing.data) return false;
+  const removed = await db.from("submissions").delete().eq("id", id).select("id");
+  fail(removed.error);
+  if ((removed.data ?? []).length === 0) return false;
+  if (existing.data.storage_path) {
+    await db.storage.from(BUCKET).remove([existing.data.storage_path]);
+  }
+  return true;
+}
+
 const MAX_BYTES = 18 * 1024 * 1024;
 
 export async function saveSubmission(input: {
@@ -261,8 +246,14 @@ export async function saveSubmission(input: {
     return { ok: false, error: "That file is too big to send.", status: 413 };
   }
 
-  const table = quest.kind === "photo" ? PHOTO_EXT : VIDEO_EXT;
-  const ext = table[input.type] ?? (quest.kind === "photo" ? ".jpg" : ".webm");
+  const mime = input.type.split(";")[0]?.trim().toLowerCase() ?? "";
+  const photoExt = PHOTO_EXT[mime];
+  const videoExt = VIDEO_EXT[mime];
+  if (!photoExt && !videoExt) {
+    return { ok: false, error: "That file isn't a photo or a video.", status: 400 };
+  }
+  const ext = photoExt ?? videoExt ?? ".jpg";
+  const kind: QuestKind = photoExt ? "photo" : "video";
   const db = supabase();
 
   const guest = await db.from("guests").select("id, name").eq("id", input.guestId).maybeSingle();
@@ -298,7 +289,7 @@ export async function saveSubmission(input: {
     guest_id: guest.data.id,
     guest_name: guest.data.name,
     quest_id: quest.id,
-    kind: quest.kind,
+    kind,
     storage_path: storagePath,
     hidden: existing.data?.hidden ?? false,
     prompt,
@@ -335,40 +326,4 @@ export async function mediaUrl(id: string): Promise<string | null> {
   fail(error);
   if (!data?.storage_path) return null;
   return signedUrl(data.storage_path);
-}
-
-export async function saveAudio(type: string, bytes: Buffer): Promise<boolean> {
-  const ext = AUDIO_EXT[type];
-  if (!ext || bytes.length === 0 || bytes.length > 20 * 1024 * 1024) return false;
-
-  const db = supabase();
-  const evening = await db.from("evening").select("audio_path").eq("id", 1).maybeSingle();
-  fail(evening.error);
-
-  const storagePath = `audio/premiere${ext}`;
-  const uploaded = await db.storage.from(BUCKET).upload(storagePath, new Uint8Array(bytes), {
-    contentType: contentTypeFor(ext),
-    upsert: true,
-  });
-  fail(uploaded.error);
-
-  const saved = await db.from("evening").update({ audio_path: storagePath }).eq("id", 1);
-  fail(saved.error);
-
-  const previous = evening.data?.audio_path;
-  if (previous && previous !== storagePath) {
-    await db.storage.from(BUCKET).remove([previous]);
-  }
-  return true;
-}
-
-export async function audioUrl(): Promise<string | null> {
-  const { data, error } = await supabase()
-    .from("evening")
-    .select("audio_path")
-    .eq("id", 1)
-    .maybeSingle();
-  fail(error);
-  if (!data?.audio_path) return null;
-  return signedUrl(data.audio_path);
 }

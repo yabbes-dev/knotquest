@@ -1,6 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { NUDGES, SELFIE } from "@/content/event";
 import { PHOTO_DWELL } from "@/lib/dwell";
 import type { EveningState } from "@/lib/types";
@@ -107,6 +111,21 @@ export function HostApp() {
     }
   }
 
+  async function remove(id: string) {
+    if (!window.confirm("Delete this photo? It can't be brought back.")) return;
+    setError(null);
+    const response = await fetch(`/api/submissions/${id}`, { method: "DELETE" });
+    if (!response.ok) {
+      setError("That photo stayed where it was.");
+      return;
+    }
+    setState((current) =>
+      current
+        ? { ...current, submissions: current.submissions.filter((item) => item.id !== id) }
+        : current,
+    );
+  }
+
   async function toggle(id: string, hidden: boolean) {
     const response = await fetch(`/api/submissions/${id}`, {
       method: "PATCH",
@@ -120,30 +139,36 @@ export function HostApp() {
     await load();
   }
 
-  if (authed === null) return <main className="paper" />;
+  if (authed === null) return <main className="min-h-dvh bg-background" />;
 
   if (!authed) {
     return (
-      <main className="paper">
-        <form className="sheet pin-form" onSubmit={(event) => void login(event)}>
-          <p className="kicker">Host</p>
-          <label className="prompt" htmlFor="pin">
-            The pin for the evening.
-          </label>
-          <input
-            id="pin"
-            className="pin-input"
-            value={pin}
-            onChange={(event) => setPin(event.target.value)}
-            inputMode="numeric"
-            autoComplete="off"
-            type="password"
-          />
-          {error ? <p className="quiet">{error}</p> : null}
-          <button className="text-action" type="submit" disabled={busy || pin.length === 0}>
-            Open
-          </button>
-        </form>
+      <main className="flex min-h-dvh items-center justify-center bg-background p-6">
+        <Card className="w-full max-w-sm">
+          <CardHeader>
+            <CardTitle>Host</CardTitle>
+            <CardDescription>The pin for the evening.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form className="flex flex-col gap-4" onSubmit={(event) => void login(event)}>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="pin">Pin</Label>
+                <Input
+                  id="pin"
+                  value={pin}
+                  onChange={(event) => setPin(event.target.value)}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  type="password"
+                />
+              </div>
+              {error ? <p className="text-sm text-destructive">{error}</p> : null}
+              <Button type="submit" disabled={busy || pin.length === 0}>
+                Open
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
       </main>
     );
   }
@@ -152,71 +177,66 @@ export function HostApp() {
   const seconds = state?.photoSeconds ?? PHOTO_DWELL.fallback;
 
   return (
-    <main className="paper">
-      <div className="sheet host">
-        <header className="mast">
-          <p className="kicker">Host</p>
-        </header>
-        <div className="host-links">
-          <a href="/wall">Open the wall</a>
+    <main className="min-h-dvh bg-background">
+      <div className="mx-auto flex w-full max-w-lg flex-col gap-6 px-5 py-8">
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="font-heading text-2xl font-medium">Host</h1>
+          <Button variant="outline" render={<a href="/wall" />}>
+            Open the wall
+          </Button>
         </div>
-        <div className="dwell">
-          <p className="quiet">Each photo stays up for</p>
-          <div className="dwell-row">
-            <button
-              type="button"
-              className="text-action"
-              disabled={!state || seconds <= PHOTO_DWELL.min}
-              onClick={() => void setDwell(seconds - 1)}
-            >
+        <Card>
+          <CardHeader>
+            <CardTitle>Photo timer</CardTitle>
+            <CardDescription>Each photo stays up for {seconds} seconds. A video plays through.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex gap-2">
+            <Button type="button" variant="outline" disabled={!state || seconds <= PHOTO_DWELL.min} onClick={() => void setDwell(seconds - 1)}>
               Shorter
-            </button>
-            <p className="dwell-value">{seconds} seconds</p>
-            <button
-              type="button"
-              className="text-action"
-              disabled={!state || seconds >= PHOTO_DWELL.max}
-              onClick={() => void setDwell(seconds + 1)}
-            >
+            </Button>
+            <Button type="button" variant="outline" disabled={!state || seconds >= PHOTO_DWELL.max} onClick={() => void setDwell(seconds + 1)}>
               Longer
-            </button>
-          </div>
-          <p className="fine">A video plays through.</p>
-        </div>
-        <div className="nudges">
-          <p className="quiet">Remind everyone with the card open</p>
-          <ul className="nudge-list">
+            </Button>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Reminders</CardTitle>
+            <CardDescription>iPhones only get the panel alert after the page is added to the Home Screen.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2">
             {NUDGES.map((item) => (
-              <li key={item.id}>
-                <button type="button" disabled={sending !== null} onClick={() => void sendNudge(item.id)}>
-                  {sending === item.id ? "Sending" : item.text}
-                </button>
-              </li>
+              <Button key={item.id} type="button" variant="secondary" disabled={sending !== null} onClick={() => void sendNudge(item.id)}>
+                {sending === item.id ? "Sending" : item.text}
+              </Button>
             ))}
-          </ul>
-          <p className="fine">
-            iPhones only get the panel alert after the page is added to the Home Screen.
-          </p>
-          {sentNote ? <p className="fine">{sentNote}</p> : null}
-        </div>
-        {error ? <p className="quiet">{error}</p> : null}
-        <ul className="frames">
-          {frames.map((submission) => (
-            <li key={submission.id}>
-              <div>
-                <p className="who">{submission.guestName}</p>
-                <p className="what">{submission.prompt || "A photo"}</p>
+            {sentNote ? <p className="text-sm text-muted-foreground">{sentNote}</p> : null}
+          </CardContent>
+        </Card>
+        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        <Card>
+          <CardHeader>
+            <CardTitle>Photos</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            {frames.map((submission) => (
+              <div key={submission.id} className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{submission.guestName}</p>
+                  <p className="truncate text-sm text-muted-foreground">{submission.prompt || "A photo"}</p>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => void toggle(submission.id, !submission.hidden)}>
+                    {submission.hidden ? "Show" : "Hide"}
+                  </Button>
+                  <Button type="button" variant="destructive" size="sm" onClick={() => void remove(submission.id)}>
+                    Delete
+                  </Button>
+                </div>
               </div>
-              <button
-                type="button"
-                className="text-action"
-                onClick={() => void toggle(submission.id, !submission.hidden)}
-              >
-                {submission.hidden ? "Show" : "Hide"}
-              </button>
-            </li>
-          ))}
-        </ul>
+            ))}
+          </CardContent>
+        </Card>
       </div>
     </main>
   );

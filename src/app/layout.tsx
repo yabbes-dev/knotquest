@@ -1,37 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
+import { Fraunces, Geist } from "next/font/google";
 import "./globals.css";
+import { cn } from "@/lib/utils";
 
-const sentient = localFont({
-  src: [
-    { path: "../../public/fonts/sentient-400.woff2", weight: "400", style: "normal" },
-    { path: "../../public/fonts/sentient-400i.woff2", weight: "400", style: "italic" },
-    { path: "../../public/fonts/sentient-500.woff2", weight: "500", style: "normal" },
-    { path: "../../public/fonts/sentient-500i.woff2", weight: "500", style: "italic" },
-  ],
-  variable: "--font-sentient",
-  display: "swap",
-});
-
-const general = localFont({
-  src: [
-    { path: "../../public/fonts/general-sans-400.woff2", weight: "400", style: "normal" },
-    { path: "../../public/fonts/general-sans-500.woff2", weight: "500", style: "normal" },
-    { path: "../../public/fonts/general-sans-600.woff2", weight: "600", style: "normal" },
-  ],
-  variable: "--font-general",
-  display: "swap",
-});
+const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
+const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-serif" });
 
 export const metadata: Metadata = {
-  title: "The wedding",
-  description: "Welcome to the wedding.",
+  title: "Aavarté",
+  description: "Today we choose each other forever.",
   robots: { index: false, follow: false },
-  appleWebApp: { capable: true, title: "The wedding", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Aavarté", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F3EEE6",
+  themeColor: "#F6F1E6",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -39,7 +22,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${sentient.variable} ${general.variable} h-full`}>
+    <html lang="en" className={cn("h-full", geist.variable, fraunces.variable)}>
       <body className="min-h-full">{children}</body>
     </html>
   );

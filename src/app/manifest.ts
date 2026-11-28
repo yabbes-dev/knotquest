@@ -2,12 +2,12 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "The wedding",
-    short_name: "The wedding",
-    description: "Welcome to the wedding.",
+    name: "Aavarté",
+    short_name: "Aavarté",
+    description: "Today we choose each other forever.",
     start_url: "/",
     display: "standalone",
-    background_color: "#F3EEE6",
-    theme_color: "#F3EEE6",
+    background_color: "#F6F1E6",
+    theme_color: "#F6F1E6",
   };
 }

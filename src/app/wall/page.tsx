@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import type { Viewport } from "next";
 import { WallShow } from "@/components/wall-show";
 
@@ -7,13 +6,9 @@ export const metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1C1916",
+  themeColor: "#14241C",
 };
 
 export default function Page() {
-  return (
-    <Suspense fallback={<main className="gallery" />}>
-      <WallShow />
-    </Suspense>
-  );
+  return <WallShow />;
 }

@@ -1,4 +1,4 @@
-import type { PhaseId, QuestKind } from "@/content/event";
+import type { QuestKind } from "@/content/event";
 
 export type Submission = {
   id: string;
@@ -13,8 +13,6 @@ export type Submission = {
 };
 
 export type EveningState = {
-  phase: PhaseId;
-  hasAudio: boolean;
   photoSeconds: number;
   nudgeText: string | null;
   nudgeAt: string | null;

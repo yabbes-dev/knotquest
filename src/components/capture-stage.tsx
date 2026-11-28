@@ -1,0 +1,499 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Send, X } from "lucide-react";
+import { QUEST_ART, QUESTS, type Quest } from "@/content/event";
+import { cn } from "@/lib/utils";
+
+const HOLD_MS = 280;
+const MAX_SECONDS = 8;
+
+const LENSES: Quest[] = [
+  ...QUESTS.filter((quest) => quest.custom),
+  ...QUESTS.filter((quest) => !quest.custom),
+];
+
+type Stage = "starting" | "live" | "recording" | "review" | "sending";
+
+export function CaptureStage({
+  guestId,
+  doneIds = [],
+  onSaved,
+  facing = "environment",
+  only,
+  photoOnly = false,
+  onClose,
+}: {
+  guestId: string;
+  doneIds?: string[];
+  onSaved: () => void;
+  facing?: "user" | "environment";
+  only?: Quest;
+  photoOnly?: boolean;
+  onClose?: () => void;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const limitRef = useRef<number | null>(null);
+  const holdTimer = useRef<number | null>(null);
+  const blobRef = useRef<Blob | null>(null);
+  const held = useRef(false);
+  const modeRef = useRef<"idle" | "recording">("idle");
+  const stageRef = useRef<Stage>("starting");
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const swipeRef = useRef<{ x: number; y: number } | null>(null);
+
+  const [stage, setStage] = useState<Stage>("starting");
+  const [selected, setSelected] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [reviewUrl, setReviewUrl] = useState<string | null>(null);
+  const [mediaKind, setMediaKind] = useState<"photo" | "video" | null>(null);
+  const [caption, setCaption] = useState("");
+  const [progress, setProgress] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+
+  const quest = only ?? LENSES[selected] ?? LENSES[0];
+  const reviewing = stage === "review" || stage === "sending";
+
+  useEffect(() => {
+    stageRef.current = stage;
+  }, [stage]);
+
+  function stopStream() {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+  }
+
+  useEffect(() => {
+    return () => {
+      if (holdTimer.current) window.clearTimeout(holdTimer.current);
+      if (limitRef.current) window.clearTimeout(limitRef.current);
+      const recorder = recorderRef.current;
+      if (recorder && recorder.state !== "inactive") {
+        recorder.onstop = null;
+        recorder.stop();
+      }
+      stopStream();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (stage !== "starting") return;
+    let cancelled = false;
+
+    async function openCamera() {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setError("Open this in Safari or Chrome. The camera doesn't work inside WhatsApp or Instagram.");
+        return;
+      }
+      try {
+        const video = { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 } };
+        const stream = photoOnly
+          ? await navigator.mediaDevices.getUserMedia({ audio: false, video })
+          : await navigator.mediaDevices.getUserMedia({ audio: true, video }).catch(() =>
+              navigator.mediaDevices.getUserMedia({ audio: false, video }),
+            );
+        if (cancelled) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        streamRef.current = stream;
+        const element = videoRef.current;
+        if (element) {
+          element.src = "";
+          element.srcObject = stream;
+          await element.play();
+        }
+        setError(null);
+        setStage("live");
+      } catch {
+        if (!cancelled) {
+          setError("Allow the camera, then try again. If you're in WhatsApp or Instagram, open the link in Safari or Chrome.");
+        }
+      }
+    }
+
+    void openCamera();
+    return () => {
+      cancelled = true;
+    };
+  }, [stage, attempt, facing, photoOnly]);
+
+  useEffect(() => {
+    return () => {
+      if (reviewUrl) URL.revokeObjectURL(reviewUrl);
+    };
+  }, [reviewUrl]);
+
+  useEffect(() => {
+    const element = videoRef.current;
+    if (!element || stage !== "review" || mediaKind !== "video" || !reviewUrl) return;
+    element.src = reviewUrl;
+    void element.play().catch(() => undefined);
+  }, [stage, mediaKind, reviewUrl]);
+
+  useEffect(() => {
+    if (stage !== "recording") return;
+    const started = performance.now();
+    const total = MAX_SECONDS * 1000;
+    let frame = 0;
+    const tick = (now: number) => {
+      setProgress(Math.min(1, (now - started) / total));
+      frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
+  }, [stage]);
+
+  function holdMedia(blob: Blob, kind: "photo" | "video") {
+    blobRef.current = blob;
+    setMediaKind(kind);
+    const element = videoRef.current;
+    if (element) element.srcObject = null;
+    stopStream();
+    setReviewUrl((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return URL.createObjectURL(blob);
+    });
+    setProgress(0);
+    setStage("review");
+  }
+
+  async function takePhoto() {
+    const element = videoRef.current;
+    if (!element || !element.videoWidth || stageRef.current !== "live") return;
+    const maxWidth = 1600;
+    const scale = Math.min(1, maxWidth / element.videoWidth);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(element.videoWidth * scale);
+    canvas.height = Math.round(element.videoHeight * scale);
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.drawImage(element, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
+    if (!blob) {
+      setError("That photo didn't take. Try again.");
+      return;
+    }
+    holdMedia(blob, "photo");
+  }
+
+  function stopRecording() {
+    if (limitRef.current) window.clearTimeout(limitRef.current);
+    limitRef.current = null;
+    const recorder = recorderRef.current;
+    if (recorder && recorder.state !== "inactive") recorder.stop();
+  }
+
+  function startRecording() {
+    const stream = streamRef.current;
+    if (!stream || typeof MediaRecorder === "undefined" || stageRef.current !== "live") {
+      setError("This browser can't record video. Open the link in Safari or Chrome.");
+      return;
+    }
+    const mime = ["video/mp4", "video/webm;codecs=vp9", "video/webm"].find((type) => MediaRecorder.isTypeSupported(type));
+    let recorder: MediaRecorder;
+    try {
+      recorder = new MediaRecorder(stream, {
+        ...(mime ? { mimeType: mime } : {}),
+        videoBitsPerSecond: 2_500_000,
+      });
+    } catch {
+      setError("This browser can't record video. A tap still takes a photo.");
+      return;
+    }
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (event) => {
+      if (event.data.size) chunks.push(event.data);
+    };
+    recorder.onstop = () => {
+      modeRef.current = "idle";
+      const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
+      if (!blob.size) {
+        setError("That video didn't take. Try again.");
+        return;
+      }
+      holdMedia(blob, "video");
+    };
+    recorderRef.current = recorder;
+    recorder.start();
+    modeRef.current = "recording";
+    setStage("recording");
+    setProgress(0);
+    setError(null);
+    limitRef.current = window.setTimeout(stopRecording, MAX_SECONDS * 1000);
+  }
+
+  function clearHold() {
+    if (holdTimer.current) window.clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+  }
+
+  function onShutterDown(event: React.PointerEvent<HTMLButtonElement>) {
+    if (stageRef.current !== "live") return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    held.current = true;
+    clearHold();
+    holdTimer.current = window.setTimeout(() => {
+      holdTimer.current = null;
+      if (!held.current || stageRef.current !== "live") return;
+      startRecording();
+    }, HOLD_MS);
+  }
+
+  function onShutterUp() {
+    if (photoOnly) {
+      if (stageRef.current === "live") void takePhoto();
+      return;
+    }
+    const wasHolding = held.current;
+    const stillWaiting = holdTimer.current !== null;
+    held.current = false;
+    clearHold();
+    if (!wasHolding) return;
+    if (modeRef.current === "recording") {
+      stopRecording();
+      return;
+    }
+    if (stillWaiting) void takePhoto();
+  }
+
+  function discard() {
+    setReviewUrl((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return null;
+    });
+    blobRef.current = null;
+    setMediaKind(null);
+    setError(null);
+    setProgress(0);
+    modeRef.current = "idle";
+    setStage("starting");
+  }
+
+  async function send() {
+    const blob = blobRef.current;
+    if (!blob || !quest) return;
+    const line = caption.trim().replace(/\s+/g, " ");
+    if (quest.custom && !line) {
+      setError("Add a caption.");
+      return;
+    }
+    setStage("sending");
+    setError(null);
+    const body = new FormData();
+    body.set("guestId", guestId);
+    body.set("questId", quest.id);
+    if (quest.custom) body.set("prompt", line);
+    const type = blob.type.split(";")[0] ?? "";
+    const extension = type.includes("mp4") ? "mp4" : type.includes("webm") ? "webm" : "jpg";
+    body.set("file", blob, `frame.${extension}`);
+    try {
+      const response = await fetch("/api/submissions", { method: "POST", body });
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+        setError(payload?.error ?? "That didn't send. The wifi may be busy. Try again.");
+        setStage("review");
+        return;
+      }
+      setCaption("");
+      onSaved();
+      if (!onClose) discard();
+    } catch {
+      setError("That didn't send. The wifi may be busy. Try again.");
+      setStage("review");
+    }
+  }
+
+  function choose(next: number) {
+    const index = Math.max(0, Math.min(LENSES.length - 1, next));
+    setSelected(index);
+    itemRefs.current[index]?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  }
+
+  function onStripScroll() {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const mid = scroller.getBoundingClientRect().left + scroller.clientWidth / 2;
+    let best = 0;
+    let bestDist = Number.POSITIVE_INFINITY;
+    itemRefs.current.forEach((node, index) => {
+      if (!node) return;
+      const box = node.getBoundingClientRect();
+      const dist = Math.abs(box.left + box.width / 2 - mid);
+      if (dist < bestDist) {
+        best = index;
+        bestDist = dist;
+      }
+    });
+    setSelected((current) => (current === best ? current : best));
+  }
+
+  const photoReview = reviewing && mediaKind === "photo" && reviewUrl;
+  const sendDisabled = stage === "sending" || (quest.custom && !caption.trim());
+
+  return (
+    <div className="relative min-h-0 flex-1 bg-black text-white">
+      <video
+        ref={videoRef}
+        className={cn("absolute inset-0 size-full object-cover", photoReview && "hidden")}
+        autoPlay
+        muted
+        playsInline
+        loop={stage === "review"}
+        src={stage === "review" && reviewUrl && mediaKind === "video" ? reviewUrl : undefined}
+      />
+      {photoReview ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className="absolute inset-0 size-full object-cover" src={reviewUrl} alt="" />
+      ) : null}
+      {stage === "recording" ? (
+        <span
+          className="absolute inset-x-0 top-0 z-10 h-1 origin-left bg-white"
+          style={{ transform: `scaleX(${Math.max(0.04, 1 - progress)})` }}
+        />
+      ) : null}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black via-black/70 to-transparent pt-16">
+        <div className="pointer-events-auto">
+        {error ? <p className="px-6 pb-2 text-center text-sm text-red-200">{error}</p> : null}
+        {stage === "starting" && error ? (
+          <div className="flex justify-center pb-3">
+            <button type="button" className="text-sm underline" onClick={() => setAttempt((value) => value + 1)}>
+              Try again
+            </button>
+          </div>
+        ) : null}
+        {reviewing ? (
+          <div className="px-5 pb-3">
+            {quest.custom ? (
+              <input
+                value={caption}
+                onChange={(event) => setCaption(event.target.value)}
+                maxLength={80}
+                placeholder="Add a caption"
+                aria-label="Caption"
+                className="w-full border-0 border-b border-white/50 bg-transparent px-0 py-2 text-base text-white outline-none placeholder:text-white/60"
+              />
+            ) : (
+              <p className="text-center text-base">{quest.prompt}</p>
+            )}
+          </div>
+        ) : (
+          <>
+            <p className="px-8 pb-1 text-center text-base font-medium">
+              {!only && quest.custom ? "Tap and post with a caption" : quest.prompt}
+            </p>
+            <p className="px-8 pb-3 text-center text-xs text-white/70">
+              {photoOnly ? "Tap when you're ready." : stage === "recording" ? "Recording" : "Tap for a photo. Hold for a video."}
+            </p>
+            {only ? null : (
+            <div
+              ref={scrollerRef}
+              onScroll={onStripScroll}
+              className="flex snap-x snap-mandatory items-center overflow-x-auto scroll-px-6 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              <div className="w-[calc(50%-36px)] shrink-0" />
+              {LENSES.map((lens, index) => {
+                const active = index === selected;
+                return (
+                  <button
+                    key={lens.id}
+                    ref={(node) => {
+                      itemRefs.current[index] = node;
+                    }}
+                    type="button"
+                    className="relative flex size-[72px] shrink-0 snap-center items-center justify-center"
+                    aria-label={lens.custom ? "Your own caption" : lens.prompt}
+                    aria-current={active ? "true" : undefined}
+                    onClick={() => choose(index)}
+                  >
+                    <span
+                      className={cn(
+                        "relative block size-14 overflow-hidden rounded-full bg-[#F6F1E6] transition-transform",
+                        active ? "scale-110 ring-2 ring-white" : "opacity-80",
+                      )}
+                    >
+                      {QUEST_ART[lens.id] ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img className="absolute inset-[18%] size-[64%] object-contain" src={QUEST_ART[lens.id]} alt="" />
+                      ) : null}
+                    </span>
+                    {doneIds.includes(lens.id) ? (
+                      <span className="absolute bottom-0.5 size-1.5 rounded-full bg-white" />
+                    ) : null}
+                  </button>
+                );
+              })}
+              <div className="w-[calc(50%-36px)] shrink-0" />
+            </div>
+            )}
+          </>
+        )}
+        <div
+          className="grid grid-cols-[1fr_auto_1fr] items-center px-6 pt-2 pb-4"
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <div className="justify-self-start">
+            {reviewing ? (
+              <button
+                type="button"
+                className="flex size-11 items-center justify-center rounded-full bg-white/15 text-white"
+                onClick={discard}
+                disabled={stage === "sending"}
+                aria-label="Discard"
+              >
+                <X />
+              </button>
+            ) : onClose ? (
+              <button
+                type="button"
+                className="flex size-11 items-center justify-center rounded-full bg-white/15 text-white"
+                onClick={onClose}
+                aria-label="Back"
+              >
+                <X />
+              </button>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            className={cn(
+              "flex size-[76px] items-center justify-center rounded-full border-4 border-[#C6A15A] bg-[#F6F1E6] text-[#3A2418] transition-transform select-none touch-none disabled:opacity-40",
+              stage === "recording" && "scale-105 border-[5px] bg-transparent text-white",
+            )}
+            disabled={stage === "starting" || stage === "sending" || (reviewing && sendDisabled)}
+            aria-label={reviewing ? "Send" : photoOnly ? "Take photo" : "Take photo or hold to record"}
+            onPointerDown={reviewing || photoOnly ? undefined : onShutterDown}
+            onPointerUp={reviewing ? undefined : onShutterUp}
+            onPointerCancel={reviewing ? undefined : onShutterUp}
+            onContextMenu={(event) => event.preventDefault()}
+            onClick={reviewing ? () => void send() : undefined}
+          >
+            {stage === "recording" ? <span className="size-7 rounded-md bg-white" /> : null}
+            {reviewing ? <Send className="size-7" /> : null}
+          </button>
+          <span />
+        </div>
+        </div>
+      </div>
+      <div
+        className="absolute inset-0 z-[1]"
+        onPointerDown={(event) => {
+          if (only || reviewing || stage === "recording") return;
+          swipeRef.current = { x: event.clientX, y: event.clientY };
+        }}
+        onPointerUp={(event) => {
+          const start = swipeRef.current;
+          swipeRef.current = null;
+          if (!start || only || reviewing || stage === "recording") return;
+          const dx = event.clientX - start.x;
+          const dy = event.clientY - start.y;
+          if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
+          choose(dx < 0 ? selected + 1 : selected - 1);
+        }}
+      />
+    </div>
+  );
+}

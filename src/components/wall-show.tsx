@@ -1,23 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { PictureFrame } from "@/components/picture-frame";
 import { SELFIE } from "@/content/event";
 import { PHOTO_DWELL } from "@/lib/dwell";
 import type { EveningState, Submission } from "@/lib/types";
 
 export function WallShow() {
-  const params = useSearchParams();
-  const preview = params.get("play") === "premiere";
   const [state, setState] = useState<EveningState | null>(null);
   const [index, setIndex] = useState(0);
   const [measured, setMeasured] = useState<{
     id: string;
     orientation: "portrait" | "landscape";
   } | null>(null);
-  const [armed, setArmed] = useState(false);
-  const audioRef = useRef<HTMLAudioElement>(null);
 
   useEffect(() => {
     let stop = false;
@@ -44,8 +39,6 @@ export function WallShow() {
     submissions.filter((item) => item.questId === SELFIE.id).map((item) => [item.guestId, item.url]),
   );
   const frames = submissions.filter((item) => !item.hidden && item.questId !== SELFIE.id);
-  const premiere = preview || state?.phase === "premiere";
-  const needsGate = Boolean(premiere && state?.hasAudio && !armed);
   const frame = frames.length > 0 ? frames[Math.min(index, frames.length - 1)] : null;
   const frameId = frame?.id ?? null;
   const frameKind = frame?.kind ?? null;
@@ -62,23 +55,20 @@ export function WallShow() {
   }
 
   useEffect(() => {
-    if (!frameId || frameKind === "video" || needsGate) return;
+    if (!frameId || frameKind === "video") return;
     const count = frames.length;
     const timer = window.setTimeout(() => {
       setIndex((current) => (count ? (current + 1) % count : 0));
     }, photoSeconds * 1000);
     return () => window.clearTimeout(timer);
-  }, [frameId, frameKind, frames.length, needsGate, photoSeconds]);
+  }, [frameId, frameKind, frames.length, photoSeconds]);
 
   function advance() {
     setIndex((current) => (frames.length ? (current + 1) % frames.length : 0));
   }
 
   return (
-    <main className="gallery">
-      {premiere && state?.hasAudio ? (
-        <audio ref={audioRef} src="/api/audio" preload="auto" loop />
-      ) : null}
+    <main className="gallery dark">
       {!frame ? (
         <p className="gallery__wait">The wall is waiting.</p>
       ) : (
@@ -88,24 +78,7 @@ export function WallShow() {
           quote={frame.prompt}
           selfieUrl={selfies.get(frame.guestId)}
         >
-          <FrameMedia
-            frame={frame}
-            play={!needsGate}
-            onEnded={advance}
-            onMeasure={measure}
-          />
-          {needsGate ? (
-            <button
-              type="button"
-              className="play-film"
-              onClick={() => {
-                setArmed(true);
-                void audioRef.current?.play();
-              }}
-            >
-              Play the film
-            </button>
-          ) : null}
+          <FrameMedia frame={frame} onEnded={advance} onMeasure={measure} />
         </PictureFrame>
       )}
     </main>
@@ -114,12 +87,10 @@ export function WallShow() {
 
 function FrameMedia({
   frame,
-  play,
   onEnded,
   onMeasure,
 }: {
   frame: Submission;
-  play: boolean;
   onEnded: () => void;
   onMeasure: (width: number, height: number) => void;
 }) {
@@ -139,12 +110,12 @@ function FrameMedia({
     <video
       key={frame.id}
       ref={(node) => {
-        if (node && play) void node.play().catch(() => undefined);
+        if (node) void node.play().catch(() => undefined);
       }}
       src={frame.url}
       muted
       playsInline
-      autoPlay={play}
+      autoPlay
       onLoadedMetadata={(event) =>
         onMeasure(event.currentTarget.videoWidth, event.currentTarget.videoHeight)
       }

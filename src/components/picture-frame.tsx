@@ -28,6 +28,8 @@ export function PictureFrame({
         </span>
       </figcaption>
       <div className="picture__frame">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="picture__garland" src="/illustrations/garland.svg" alt="" />
         <div className="picture__mat">
           <div className="picture__opening">{children}</div>
         </div>

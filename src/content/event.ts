@@ -1,30 +1,10 @@
-export const PHASE_IDS = [
-  "arrival",
-  "ceremony",
-  "meal",
-  "speeches",
-  "party",
-  "premiere",
-] as const;
-
-export type PhaseId = (typeof PHASE_IDS)[number];
-export type ChapterId = "arrival" | "meal" | "party";
 export type QuestKind = "photo" | "video";
-
-export type Phase = {
-  id: PhaseId;
-  title: string;
-  chapter: ChapterId | null;
-  locked: boolean;
-  note: string;
-};
 
 export type Quest = {
   id: string;
   prompt: string;
   kind: QuestKind;
   custom?: boolean;
-  seconds?: number;
 };
 
 export const SELFIE: Quest = {
@@ -32,51 +12,6 @@ export const SELFIE: Quest = {
   prompt: "A selfie of what you're wearing.",
   kind: "photo",
 };
-
-export const PHASES: readonly Phase[] = [
-  {
-    id: "arrival",
-    title: "Arrival",
-    chapter: "arrival",
-    locked: false,
-    note: "",
-  },
-  {
-    id: "ceremony",
-    title: "Ceremony",
-    chapter: null,
-    locked: true,
-    note: "Phones down for the ceremony.",
-  },
-  {
-    id: "meal",
-    title: "Dinner",
-    chapter: "meal",
-    locked: false,
-    note: "",
-  },
-  {
-    id: "speeches",
-    title: "Speeches",
-    chapter: null,
-    locked: true,
-    note: "Phones down for the speeches.",
-  },
-  {
-    id: "party",
-    title: "Party",
-    chapter: "party",
-    locked: false,
-    note: "",
-  },
-  {
-    id: "premiere",
-    title: "The film",
-    chapter: null,
-    locked: true,
-    note: "The film is playing on the screen.",
-  },
-];
 
 export const QUESTS: readonly Quest[] = [
   { id: "glance", prompt: "Someone you want to remember.", kind: "photo" },
@@ -87,15 +22,14 @@ export const QUESTS: readonly Quest[] = [
   { id: "custom", prompt: "Your own", kind: "photo", custom: true },
 ];
 
-export function isPhaseId(value: string): value is PhaseId {
-  return (PHASE_IDS as readonly string[]).includes(value);
-}
-
-export function phaseById(id: PhaseId): Phase {
-  const phase = PHASES.find((item) => item.id === id);
-  if (!phase) throw new Error(`Unknown phase ${id}`);
-  return phase;
-}
+export const QUEST_ART: Record<string, string> = {
+  glance: "/illustrations/people.svg",
+  hands: "/illustrations/ring.svg",
+  shoes: "/illustrations/shoe.svg",
+  toast: "/illustrations/glasses.svg",
+  laugh: "/illustrations/laugh.svg",
+  custom: "/illustrations/pencil.svg",
+};
 
 export const NUDGES = [
   { id: "dinner", text: "It's dinner time. Take a photo to complete your card." },

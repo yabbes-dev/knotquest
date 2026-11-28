@@ -1,5 +1,4 @@
 import { connection } from "next/server";
-import { phaseById } from "@/content/event";
 import type { EveningState, Submission } from "@/lib/types";
 import { readEvening, type StoredSubmission } from "@/lib/server/store";
 
@@ -31,8 +30,6 @@ export function present(submission: StoredSubmission): Submission {
 export async function eveningState(): Promise<EveningState> {
   const db = await readEvening();
   return {
-    phase: db.phase,
-    hasAudio: Boolean(db.audioExt),
     photoSeconds: db.photoSeconds,
     nudgeText: db.nudgeText,
     nudgeAt: db.nudgeAt,
@@ -41,8 +38,4 @@ export async function eveningState(): Promise<EveningState> {
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .map(present),
   };
-}
-
-export function phaseTitle(id: EveningState["phase"]) {
-  return phaseById(id).title;
 }
