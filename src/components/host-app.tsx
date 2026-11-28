@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { PHASES, QUESTS, phaseById, type PhaseId } from "@/content/event";
+import { NUDGES, SELFIE } from "@/content/event";
+import { PHOTO_DWELL } from "@/lib/dwell";
 import type { EveningState } from "@/lib/types";
 
 export function HostApp() {
@@ -10,6 +11,8 @@ export function HostApp() {
   const [error, setError] = useState<string | null>(null);
   const [state, setState] = useState<EveningState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState<string | null>(null);
+  const [sentNote, setSentNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const response = await fetch("/api/state", { cache: "no-store" });
@@ -58,6 +61,7 @@ export function HostApp() {
         return;
       }
       setAuthed(true);
+      await load();
     } catch {
       setError("The host page can't reach the evening.");
     } finally {
@@ -65,18 +69,42 @@ export function HostApp() {
     }
   }
 
-  async function choose(phase: PhaseId) {
+  async function setDwell(seconds: number) {
+    if (!state) return;
     setError(null);
-    const response = await fetch("/api/phase", {
+    setState({ ...state, photoSeconds: seconds });
+    const response = await fetch("/api/photo-seconds", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phase }),
+      body: JSON.stringify({ seconds }),
     });
     if (!response.ok) {
-      setError("The chapter didn't change.");
+      setError("The timer didn't change.");
+      await load();
       return;
     }
     await load();
+  }
+
+  async function sendNudge(id: string) {
+    setSending(id);
+    setError(null);
+    setSentNote(null);
+    try {
+      const response = await fetch("/api/nudge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (!response.ok) {
+        setError("That reminder didn't send.");
+        return;
+      }
+      setSentNote("Sent. Open cards show it, and phones that allowed notifications get it there too.");
+      await load();
+    } finally {
+      setSending(null);
+    }
   }
 
   async function toggle(id: string, hidden: boolean) {
@@ -89,19 +117,6 @@ export function HostApp() {
       setError("That frame stayed where it was.");
       return;
     }
-    await load();
-  }
-
-  async function uploadSong(file: File) {
-    const body = new FormData();
-    body.set("file", file);
-    const response = await fetch("/api/audio", { method: "POST", body });
-    if (!response.ok) {
-      const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-      setError(payload?.error ?? "That song didn't send.");
-      return;
-    }
-    setError(null);
     await load();
   }
 
@@ -133,70 +148,74 @@ export function HostApp() {
     );
   }
 
-  const phase = state ? phaseById(state.phase) : null;
+  const frames = (state?.submissions ?? []).filter((item) => item.questId !== SELFIE.id);
+  const seconds = state?.photoSeconds ?? PHOTO_DWELL.fallback;
 
   return (
     <main className="paper">
       <div className="sheet host">
         <header className="mast">
           <p className="kicker">Host</p>
-          {phase ? <p className="guest-name">{phase.title}</p> : null}
         </header>
-        <ul className="host-phases">
-          {PHASES.map((item) => (
-            <li key={item.id}>
+        <div className="host-links">
+          <a href="/wall">Open the wall</a>
+        </div>
+        <div className="dwell">
+          <p className="quiet">Each photo stays up for</p>
+          <div className="dwell-row">
+            <button
+              type="button"
+              className="text-action"
+              disabled={!state || seconds <= PHOTO_DWELL.min}
+              onClick={() => void setDwell(seconds - 1)}
+            >
+              Shorter
+            </button>
+            <p className="dwell-value">{seconds} seconds</p>
+            <button
+              type="button"
+              className="text-action"
+              disabled={!state || seconds >= PHOTO_DWELL.max}
+              onClick={() => void setDwell(seconds + 1)}
+            >
+              Longer
+            </button>
+          </div>
+          <p className="fine">A video plays through.</p>
+        </div>
+        <div className="nudges">
+          <p className="quiet">Remind everyone with the card open</p>
+          <ul className="nudge-list">
+            {NUDGES.map((item) => (
+              <li key={item.id}>
+                <button type="button" disabled={sending !== null} onClick={() => void sendNudge(item.id)}>
+                  {sending === item.id ? "Sending" : item.text}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="fine">
+            iPhones only get the panel alert after the page is added to the Home Screen.
+          </p>
+          {sentNote ? <p className="fine">{sentNote}</p> : null}
+        </div>
+        {error ? <p className="quiet">{error}</p> : null}
+        <ul className="frames">
+          {frames.map((submission) => (
+            <li key={submission.id}>
+              <div>
+                <p className="who">{submission.guestName}</p>
+                <p className="what">{submission.prompt || "A photo"}</p>
+              </div>
               <button
                 type="button"
-                aria-current={item.id === state?.phase}
-                onClick={() => void choose(item.id)}
+                className="text-action"
+                onClick={() => void toggle(submission.id, !submission.hidden)}
               >
-                <span className="host-phase-title">{item.title}</span>
-                <span className="host-phase-meta">{item.locked ? "Phones down" : "Camera open"}</span>
+                {submission.hidden ? "Show" : "Hide"}
               </button>
             </li>
           ))}
-        </ul>
-        <div className="host-links">
-          <a href="/wall">Open the wall</a>
-          <a href="/wall?play=premiere">Preview the premiere</a>
-        </div>
-        <p className="quiet">
-          {state?.hasAudio
-            ? "A song is ready for the premiere. Clips stay muted under it."
-            : "No song yet. The premiere will be silent until you add one you have the right to play."}
-        </p>
-        <label className="text-action file-action">
-          {state?.hasAudio ? "Replace the song" : "Add a song"}
-          <input
-            type="file"
-            accept="audio/mpeg,audio/mp4,audio/wav,audio/aac,.mp3,.m4a,.wav"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void uploadSong(file);
-              event.target.value = "";
-            }}
-          />
-        </label>
-        {error ? <p className="quiet">{error}</p> : null}
-        <ul className="frames">
-          {(state?.submissions ?? []).map((submission) => {
-            const quest = QUESTS.find((item) => item.id === submission.questId);
-            return (
-              <li key={submission.id}>
-                <div>
-                  <p className="who">{submission.guestName}</p>
-                  <p className="what">{quest?.prompt ?? "A frame"}</p>
-                </div>
-                <button
-                  type="button"
-                  className="text-action"
-                  onClick={() => void toggle(submission.id, !submission.hidden)}
-                >
-                  {submission.hidden ? "Show" : "Hide"}
-                </button>
-              </li>
-            );
-          })}
         </ul>
       </div>
     </main>

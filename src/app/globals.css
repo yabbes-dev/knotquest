@@ -189,7 +189,25 @@ button {
 .wells {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  gap: 14px 10px;
+}
+
+.well-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.well-caption {
+  margin: 0;
+  color: rgba(42, 36, 32, 0.72);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.custom-input {
+  font-size: 1.7rem;
 }
 
 .wells--pair {
@@ -514,6 +532,130 @@ button {
   text-decoration: none;
 }
 
+.dwell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dwell-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.dwell-value {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.45rem;
+  letter-spacing: -0.03em;
+}
+
+.nudges {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nudge-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nudge-list button {
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  border-top: 1px solid rgba(42, 36, 32, 0.12);
+  background: none;
+  text-align: left;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.2rem;
+  line-height: 1.35;
+  color: inherit;
+}
+
+.nudge-list button:disabled {
+  opacity: 0.45;
+}
+
+.notice {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  box-sizing: border-box;
+  width: auto;
+  max-width: 26rem;
+  margin-inline: auto;
+  padding: 16px 22px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.notice p {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.35rem;
+  line-height: 1.3;
+}
+
+.notice .text-action {
+  color: var(--paper);
+}
+
+.reminders {
+  box-sizing: border-box;
+  width: auto;
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 14px 22px 0;
+}
+
+.install-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.install-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.install-steps li p {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+
+.install-steps li span {
+  color: var(--olive);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.share-icon {
+  width: 18px;
+  height: 18px;
+  max-width: 18px;
+  display: inline-block;
+  vertical-align: -4px;
+}
+
 .file-action input {
   position: absolute;
   width: 1px;
@@ -549,6 +691,55 @@ button {
   flex-direction: column;
   align-items: center;
   margin: 0;
+}
+
+.picture__credit {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 16px;
+}
+
+.picture--portrait .picture__credit {
+  width: min(52vh, 70vw);
+}
+
+.picture--landscape .picture__credit {
+  width: min(78vw, 92vh);
+}
+
+.picture__selfie {
+  width: 64px;
+  height: 64px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #2a2420;
+}
+
+.picture__selfie--empty {
+  display: block;
+}
+
+.picture__name,
+.picture__quote {
+  display: block;
+}
+
+.picture__name {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.picture__quote {
+  margin-top: 4px;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(1.15rem, 2.4vw, 1.7rem);
+  line-height: 1.25;
 }
 
 .picture__frame {

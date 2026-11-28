@@ -11,12 +11,16 @@ export function CaptureView({
   transitionName,
   onClose,
   onSaved,
+  facing = "environment",
+  prompt,
 }: {
   quest: Quest;
   guestId: string;
   transitionName: string;
   onClose: () => void;
   onSaved: () => void;
+  facing?: "user" | "environment";
+  prompt?: string;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -58,7 +62,7 @@ export function CaptureView({
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: {
-            facingMode: { ideal: "environment" },
+            facingMode: { ideal: facing },
             width: { ideal: 1920 },
             height: { ideal: 1080 },
           },
@@ -86,7 +90,7 @@ export function CaptureView({
     return () => {
       cancelled = true;
     };
-  }, [stage]);
+  }, [stage, facing]);
 
   useEffect(() => {
     return () => {
@@ -197,6 +201,7 @@ export function CaptureView({
     const body = new FormData();
     body.set("guestId", guestId);
     body.set("questId", quest.id);
+    if (prompt) body.set("prompt", prompt);
     const extension = blob.type.includes("mp4") ? "mp4" : blob.type.includes("webm") ? "webm" : "jpg";
     body.set("file", blob, `frame.${extension}`);
     try {
@@ -230,7 +235,7 @@ export function CaptureView({
   return (
     <section className="sheet capture">
       <p key={quest.id} className="prompt">
-        {quest.prompt}
+        {prompt || quest.prompt}
       </p>
       {stage === "review" || stage === "sending" ? null : (
         <p className="quiet">

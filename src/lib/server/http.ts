@@ -24,6 +24,7 @@ export function present(submission: StoredSubmission): Submission {
     hidden: submission.hidden,
     createdAt: submission.createdAt,
     url: `/api/media/${submission.id}`,
+    prompt: submission.prompt,
   };
 }
 
@@ -32,6 +33,9 @@ export async function eveningState(): Promise<EveningState> {
   return {
     phase: db.phase,
     hasAudio: Boolean(db.audioExt),
+    photoSeconds: db.photoSeconds,
+    nudgeText: db.nudgeText,
+    nudgeAt: db.nudgeAt,
     submissions: db.submissions
       .slice()
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))

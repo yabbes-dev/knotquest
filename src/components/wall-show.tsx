@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PictureFrame } from "@/components/picture-frame";
+import { SELFIE } from "@/content/event";
+import { PHOTO_DWELL } from "@/lib/dwell";
 import type { EveningState, Submission } from "@/lib/types";
 
 export function WallShow() {
@@ -37,12 +39,17 @@ export function WallShow() {
     };
   }, []);
 
-  const frames = (state?.submissions ?? []).filter((item) => !item.hidden);
+  const submissions = state?.submissions ?? [];
+  const selfies = new Map(
+    submissions.filter((item) => item.questId === SELFIE.id).map((item) => [item.guestId, item.url]),
+  );
+  const frames = submissions.filter((item) => !item.hidden && item.questId !== SELFIE.id);
   const premiere = preview || state?.phase === "premiere";
   const needsGate = Boolean(premiere && state?.hasAudio && !armed);
   const frame = frames.length > 0 ? frames[Math.min(index, frames.length - 1)] : null;
   const frameId = frame?.id ?? null;
   const frameKind = frame?.kind ?? null;
+  const photoSeconds = state?.photoSeconds ?? PHOTO_DWELL.fallback;
   const orientation =
     measured && frame && measured.id === frame.id ? measured.orientation : "portrait";
 
@@ -59,9 +66,9 @@ export function WallShow() {
     const count = frames.length;
     const timer = window.setTimeout(() => {
       setIndex((current) => (count ? (current + 1) % count : 0));
-    }, 7000);
+    }, photoSeconds * 1000);
     return () => window.clearTimeout(timer);
-  }, [frameId, frameKind, frames.length, needsGate]);
+  }, [frameId, frameKind, frames.length, needsGate, photoSeconds]);
 
   function advance() {
     setIndex((current) => (frames.length ? (current + 1) % frames.length : 0));
@@ -75,7 +82,12 @@ export function WallShow() {
       {!frame ? (
         <p className="gallery__wait">The wall is waiting.</p>
       ) : (
-        <PictureFrame orientation={orientation} plaque={frame.guestName}>
+        <PictureFrame
+          orientation={orientation}
+          name={frame.guestName}
+          quote={frame.prompt}
+          selfieUrl={selfies.get(frame.guestId)}
+        >
           <FrameMedia
             frame={frame}
             play={!needsGate}

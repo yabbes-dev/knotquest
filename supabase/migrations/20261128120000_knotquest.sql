@@ -3,7 +3,10 @@ create table public.evening (
   phase text not null default 'arrival' check (
     phase in ('arrival', 'ceremony', 'meal', 'speeches', 'party', 'premiere')
   ),
-  audio_path text
+  audio_path text,
+  photo_seconds smallint not null default 7 constraint evening_photo_seconds_range check (photo_seconds between 2 and 30),
+  nudge_text text,
+  nudge_at timestamptz
 );
 
 insert into public.evening (id, phase) values (1, 'arrival');
@@ -22,6 +25,7 @@ create table public.submissions (
   kind text not null check (kind in ('photo', 'video')),
   storage_path text not null,
   hidden boolean not null default false,
+  prompt text,
   created_at timestamptz not null default now(),
   unique (guest_id, quest_id)
 );

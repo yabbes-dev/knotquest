@@ -20,6 +20,7 @@ export async function POST(request: Request) {
     questId,
     type: file.type,
     bytes,
+    prompt: String(form.get("prompt") ?? ""),
   });
   if (!result.ok) return json({ error: result.error }, result.status);
   return json(present(result.submission), 201);

@@ -9,11 +9,15 @@ export type Submission = {
   hidden: boolean;
   createdAt: string;
   url: string;
+  prompt: string;
 };
 
 export type EveningState = {
   phase: PhaseId;
   hasAudio: boolean;
+  photoSeconds: number;
+  nudgeText: string | null;
+  nudgeAt: string | null;
   submissions: Submission[];
 };
 

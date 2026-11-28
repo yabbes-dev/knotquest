@@ -27,6 +27,7 @@ export const metadata: Metadata = {
   title: "The wedding",
   description: "Welcome to the wedding.",
   robots: { index: false, follow: false },
+  appleWebApp: { capable: true, title: "The wedding", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

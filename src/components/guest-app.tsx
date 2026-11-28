@@ -2,49 +2,28 @@
 
 import { startTransition, useCallback, useEffect, useMemo, useState, ViewTransition } from "react";
 import { CaptureView } from "@/components/capture-view";
-import { phaseById, QUESTS, type Phase, type Quest } from "@/content/event";
+import { QUESTS, SELFIE, type Quest } from "@/content/event";
+import { remindersSupported, resumeReminders, startReminders } from "@/lib/reminders";
 import type { EveningState, GuestSession, Submission } from "@/lib/types";
 
 const GUEST_KEY = "card-guest";
-const CHAPTER_RANK = { arrival: 0, meal: 1, party: 2 } as const;
-
-type WellKind = "filled" | "open" | "later" | "past";
-
-function rankOf(phase: Phase): { open: number | null; through: number } {
-  switch (phase.id) {
-    case "arrival":
-      return { open: 0, through: 0 };
-    case "ceremony":
-      return { open: null, through: 0 };
-    case "meal":
-      return { open: 1, through: 1 };
-    case "speeches":
-      return { open: null, through: 1 };
-    case "party":
-      return { open: 2, through: 2 };
-    case "premiere":
-      return { open: null, through: 2 };
-  }
-}
-
-function wellKind(quest: Quest, phase: Phase, mine: Map<string, Submission>): WellKind {
-  if (mine.has(quest.id)) return "filled";
-  const rank = CHAPTER_RANK[quest.chapter];
-  const { open, through } = rankOf(phase);
-  if (open === rank) return "open";
-  if (rank > through) return "later";
-  return "past";
-}
+const NUDGE_SEEN = "card-nudge-seen";
+const INSTALL_SKIP = "card-install-skip";
 
 export function GuestApp() {
   const [booting, setBooting] = useState(true);
   const [guest, setGuest] = useState<GuestSession | null>(null);
   const [state, setState] = useState<EveningState | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
-  const [capturing, setCapturing] = useState(false);
+  const [capturing, setCapturing] = useState<"selfie" | "quest" | null>(null);
   const [name, setName] = useState("");
+  const [customLine, setCustomLine] = useState("");
+  const [writingCustom, setWritingCustom] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savingName, setSavingName] = useState(false);
+  const [seenNudge, setSeenNudge] = useState<string | null>(null);
+  const [remindersOffer, setRemindersOffer] = useState(false);
+  const [install, setInstall] = useState<"safari" | "inapp" | "ready">("ready");
 
   const load = useCallback(async () => {
     const response = await fetch("/api/state", { cache: "no-store" });
@@ -59,6 +38,10 @@ export function GuestApp() {
     let stop = false;
     queueMicrotask(() => {
       if (stop) return;
+      setSeenNudge(localStorage.getItem(NUDGE_SEEN));
+      setInstall(homeScreenAsk());
+      setRemindersOffer(remindersSupported() && Notification.permission === "default");
+      void resumeReminders();
       const raw = localStorage.getItem(GUEST_KEY);
       if (raw) {
         try {
@@ -82,14 +65,13 @@ export function GuestApp() {
   }, [load]);
 
   useEffect(() => {
-    if (booting || capturing) return;
+    if (booting) return;
     const timer = window.setInterval(() => {
       load().catch(() => undefined);
     }, 4000);
     return () => window.clearInterval(timer);
-  }, [booting, capturing, load]);
+  }, [booting, load]);
 
-  const phase = state ? phaseById(state.phase) : null;
   const mine = useMemo(() => {
     const map = new Map<string, Submission>();
     if (!guest || !state) return map;
@@ -99,38 +81,46 @@ export function GuestApp() {
     return map;
   }, [guest, state]);
 
-  const openQuests = phase ? QUESTS.filter((quest) => wellKind(quest, phase, mine) === "open") : [];
+  const selfie = mine.get(SELFIE.id) ?? null;
+  const openQuests = QUESTS.filter((quest) => !mine.has(quest.id));
   const focus = openQuests.find((quest) => quest.id === focusId) ?? openQuests[0] ?? null;
-  const showCapture = Boolean(capturing && focus && phase && wellKind(focus, phase, mine) === "open");
-  if (capturing && !showCapture) {
-    setCapturing(false);
-  }
-  const chapterDone =
-    phase?.chapter != null &&
-    QUESTS.filter((quest) => quest.chapter === phase.chapter).every((quest) => mine.has(quest.id));
-  const cardDone = QUESTS.every((quest) => mine.has(quest.id));
+  const showQuestCamera = capturing === "quest" && Boolean(focus && !mine.has(focus.id));
+  const showSelfieCamera = capturing === "selfie" && !selfie;
+  if (capturing === "quest" && !showQuestCamera) setCapturing(null);
+  if (capturing === "selfie" && selfie) setCapturing(null);
 
-  let line = phase?.note || "One moment.";
-  if (cardDone && phase && !phase.locked) line = "That's all of them. Enjoy the rest of the night.";
-  else if (focus) line = focus.prompt;
-  else if (chapterDone) {
-    line =
-      phase?.id === "party"
-        ? "You're done with these. Enjoy the party."
-        : "You're done with this part. The next ones open later.";
-  }
+  const cardDone = QUESTS.every((quest) => mine.has(quest.id));
+  const line = cardDone
+    ? "That's all of them. Enjoy the rest of the night."
+    : focus?.custom
+      ? customLine.trim() || "Write your own."
+      : (focus?.prompt ?? "Take any of these.");
 
   function openCapture(quest: Quest) {
-    if (!phase || wellKind(quest, phase, mine) !== "open") return;
-    if (focus?.id !== quest.id) {
+    if (mine.has(quest.id)) return;
+    if (quest.custom && !customLine.trim()) {
       setFocusId(quest.id);
+      setWritingCustom(true);
       return;
     }
-    startTransition(() => setCapturing(true));
+    if (focus?.id !== quest.id) {
+      setFocusId(quest.id);
+      setWritingCustom(false);
+      return;
+    }
+    setWritingCustom(false);
+    startTransition(() => setCapturing("quest"));
+  }
+
+  function allowReminders() {
+    void startReminders().then(() => {
+      setRemindersOffer(remindersSupported() && Notification.permission === "default");
+    });
   }
 
   async function saveName(event: React.FormEvent) {
     event.preventDefault();
+    const reminders = startReminders();
     setSavingName(true);
     setError(null);
     try {
@@ -151,16 +141,59 @@ export function GuestApp() {
       setError("Can't reach the wedding just now. Try again in a moment.");
     } finally {
       setSavingName(false);
+      void reminders.then(() => {
+        setRemindersOffer(remindersSupported() && Notification.permission === "default");
+      });
     }
   }
 
-  if (booting) {
-    return <main className="paper" />;
+  const nudge =
+    state?.nudgeAt && state.nudgeText && state.nudgeAt !== seenNudge ? state.nudgeText : null;
+
+  function dismissNudge() {
+    if (!state?.nudgeAt) return;
+    localStorage.setItem(NUDGE_SEEN, state.nudgeAt);
+    setSeenNudge(state.nudgeAt);
+  }
+
+  const reminders = remindersOffer ? (
+    <p className="reminders">
+      <button type="button" className="text-action" onClick={allowReminders}>
+        Allow phone reminders
+      </button>
+    </p>
+  ) : null;
+
+  const notice = nudge ? (
+    <div className="notice" role="status">
+      <p>{nudge}</p>
+      <button type="button" className="text-action" onClick={dismissNudge}>
+        Got it
+      </button>
+    </div>
+  ) : null;
+
+  if (booting) return <main className="paper" />;
+
+  if (install !== "ready") {
+    return (
+      <main className="paper">
+        <HomeScreen
+          inApp={install === "inapp"}
+          onSkip={() => {
+            sessionStorage.setItem(INSTALL_SKIP, "1");
+            setInstall("ready");
+          }}
+        />
+      </main>
+    );
   }
 
   if (!guest) {
     return (
       <main className="paper">
+        {notice}
+        {reminders}
         <form className="sheet name-form" onSubmit={(event) => void saveName(event)}>
           <p className="kicker">Welcome</p>
           <p className="prompt">Welcome to the wedding</p>
@@ -183,16 +216,18 @@ export function GuestApp() {
             {savingName ? "One moment" : "Continue"}
           </button>
           <p className="fine">
-            You'll take a few photos and short clips in the app. They go to the couple, and some may be shown on the screen tonight.
+            {"Next is a selfie of what you're wearing, then a few photos. They may be shown on the screen tonight."}
           </p>
         </form>
       </main>
     );
   }
 
-  if (!phase) {
+  if (!state) {
     return (
       <main className="paper">
+        {notice}
+        {reminders}
         <div className="sheet">
           <p className="kicker">Welcome</p>
           <p className="prompt">Welcome to the wedding</p>
@@ -202,16 +237,19 @@ export function GuestApp() {
     );
   }
 
-  if (showCapture && focus) {
+  if (showSelfieCamera) {
     return (
       <main className="paper">
+        {notice}
+        {reminders}
         <CaptureView
-          quest={focus}
+          quest={SELFIE}
           guestId={guest.id}
-          transitionName={`quest-${focus.id}`}
-          onClose={() => startTransition(() => setCapturing(false))}
+          facing="user"
+          transitionName="quest-ootd"
+          onClose={() => startTransition(() => setCapturing(null))}
           onSaved={() => {
-            startTransition(() => setCapturing(false));
+            startTransition(() => setCapturing(null));
             void load();
           }}
         />
@@ -219,47 +257,106 @@ export function GuestApp() {
     );
   }
 
-  const sections = [
-    { id: "arrival" as const, title: "Arrival", quests: QUESTS.filter((quest) => quest.chapter === "arrival") },
-    { id: "meal" as const, title: "Dinner", quests: QUESTS.filter((quest) => quest.chapter === "meal") },
-    { id: "party" as const, title: "Party", quests: QUESTS.filter((quest) => quest.chapter === "party") },
-  ];
+  if (!selfie) {
+    return (
+      <main className="paper">
+        {notice}
+        {reminders}
+        <div className="sheet">
+          <p className="kicker">Welcome</p>
+          <p className="prompt">{"A selfie of what you're wearing"}</p>
+          <p className="guest-name">{guest.name}</p>
+          {error ? <p className="quiet">{error}</p> : null}
+          <button type="button" className="text-action" onClick={() => startTransition(() => setCapturing("selfie"))}>
+            Take the selfie
+          </button>
+          <p className="fine">This sits next to your name when a photo of yours is on the screen.</p>
+        </div>
+      </main>
+    );
+  }
+
+  if (writingCustom && focus?.custom) {
+    return (
+      <main className="paper">
+        {notice}
+        {reminders}
+        <form
+          className="sheet name-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!customLine.trim()) return;
+            setWritingCustom(false);
+            startTransition(() => setCapturing("quest"));
+          }}
+        >
+          <p className="kicker">Your own</p>
+          <label className="prompt" htmlFor="custom-prompt">
+            {"What's the prompt?"}
+          </label>
+          <input
+            id="custom-prompt"
+            className="name-input custom-input"
+            value={customLine}
+            onChange={(event) => setCustomLine(event.target.value)}
+            maxLength={80}
+            required
+          />
+          <button className="text-action" type="submit">
+            Take the photo
+          </button>
+          <button type="button" className="text-action" onClick={() => setWritingCustom(false)}>
+            Back
+          </button>
+        </form>
+      </main>
+    );
+  }
+
+  if (showQuestCamera && focus) {
+    return (
+      <main className="paper">
+        {notice}
+        {reminders}
+        <CaptureView
+          quest={focus}
+          guestId={guest.id}
+          prompt={focus.custom ? customLine.trim() : undefined}
+          transitionName={`quest-${focus.id}`}
+          onClose={() => startTransition(() => setCapturing(null))}
+          onSaved={() => {
+            startTransition(() => setCapturing(null));
+            void load();
+          }}
+        />
+      </main>
+    );
+  }
 
   return (
     <main className="paper">
+      {notice}
+      {reminders}
       <div className="sheet">
         <header className="mast mast--stack">
-          <p className="kicker">{phase.title}</p>
+          <p className="kicker">Welcome</p>
           <p className="welcome-line">Welcome to the wedding</p>
           <p className="guest-name">{guest.name}</p>
         </header>
-        <div className="card">
-          {sections.map((section) => {
-            const waiting = CHAPTER_RANK[section.id] > rankOf(phase).through;
+        <div className="wells">
+          {QUESTS.map((quest) => {
+            const submission = mine.get(quest.id);
+            const current = quest.id === focus?.id && !submission;
             return (
-              <section key={section.id} className="chapter" aria-label={section.title}>
-                <h2 className="chapter-title">
-                  {section.title}
-                  {waiting ? (
-                    <>
-                      <LockIcon size={11} />
-                      <span className="sr-only">Locked</span>
-                    </>
-                  ) : null}
-                </h2>
-                <div className={section.id === "party" ? "wells wells--pair" : "wells"}>
-                  {section.quests.map((quest) => (
-                    <Well
-                      key={quest.id}
-                      quest={quest}
-                      kind={wellKind(quest, phase, mine)}
-                      submission={mine.get(quest.id)}
-                      current={quest.id === focus?.id}
-                      onOpen={() => openCapture(quest)}
-                    />
-                  ))}
-                </div>
-              </section>
+              <div key={quest.id} className="well-wrap">
+                <Well
+                  quest={quest}
+                  submission={submission}
+                  current={current}
+                  onOpen={() => openCapture(quest)}
+                />
+                <p className="well-caption">{submission?.prompt || quest.prompt}</p>
+              </div>
             );
           })}
         </div>
@@ -268,55 +365,101 @@ export function GuestApp() {
         </p>
         {focus ? (
           <button type="button" className="text-action" onClick={() => openCapture(focus)}>
-            {focus.kind === "video" ? "Record the clip" : "Take the photo"}
+            {focus.custom && !customLine.trim() ? "Write your own" : "Take the photo"}
           </button>
         ) : null}
         {error ? <p className="quiet">{error}</p> : null}
-        {phase.id === "premiere" ? null : (
-          <p className="fine">
-            {phase.locked
-              ? "The camera stays closed until this part is over."
-              : openQuests.length > 1
-                ? "Tap another one if you'd rather do that first. Skip any you don't want, and ask before a close photo of someone."
-                : "Skip any you don't want, and ask before a close photo of someone."}
-          </p>
-        )}
+        <p className="fine">
+          {openQuests.length > 1
+            ? "Tap another one if you'd rather do that first. Skip any you don't want, and ask before a close photo of someone."
+            : "Skip any you don't want, and ask before a close photo of someone."}
+        </p>
       </div>
     </main>
   );
 }
 
+function homeScreenAsk(): "safari" | "inapp" | "ready" {
+  const agent = navigator.userAgent;
+  const iphone = /iPad|iPhone|iPod/.test(agent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const standalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    ("standalone" in navigator && Boolean(navigator.standalone));
+  if (!iphone || standalone || sessionStorage.getItem(INSTALL_SKIP)) return "ready";
+  const inApp = /WhatsApp|Instagram|FBAN|FBAV|FB_IAB|Line\/|Snapchat|Twitter/i.test(agent);
+  return inApp ? "inapp" : "safari";
+}
+
+function HomeScreen({ inApp, onSkip }: { inApp: boolean; onSkip: () => void }) {
+  return (
+    <div className="sheet">
+      <p className="kicker">iPhone</p>
+      <p className="prompt">{inApp ? "Open it in Safari" : "Add it to your Home Screen"}</p>
+      <p className="quiet">
+        {inApp
+          ? "Reminders can only reach the phone from the Home Screen, and that starts in Safari."
+          : "Reminders can reach your phone once this sits on the Home Screen."}
+      </p>
+      {inApp ? (
+        <p className="quiet">Tap the menu, then Open in Safari. This page will show you the rest.</p>
+      ) : (
+        <ol className="install-steps">
+          <li>
+            <span>1</span>
+            <p>
+              Tap <ShareIcon /> Share
+            </p>
+          </li>
+          <li>
+            <span>2</span>
+            <p>Tap Add to Home Screen</p>
+          </li>
+          <li>
+            <span>3</span>
+            <p>Open it from the new icon</p>
+          </li>
+        </ol>
+      )}
+      <button type="button" className="text-action" onClick={onSkip}>
+        Not now
+      </button>
+    </div>
+  );
+}
+
+function ShareIcon() {
+  return (
+    <svg className="share-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M12 3.5v9.5M8.5 7 12 3.5 15.5 7M6 10.5H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function Well({
   quest,
-  kind,
   submission,
   current,
   onOpen,
 }: {
   quest: Quest;
-  kind: WellKind;
   submission?: Submission;
   current: boolean;
   onOpen: () => void;
 }) {
-  const className = [
-    "well",
-    kind === "later" ? "well--later" : "",
-    current ? "well--current" : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
-
+  const className = ["well", current ? "well--current" : ""].filter(Boolean).join(" ");
   const media = submission ? (
-    submission.kind === "photo" ? (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={submission.url} alt="" />
-    ) : (
-      <video src={submission.url} muted playsInline preload="metadata" />
-    )
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={submission.url} alt="" />
   ) : null;
 
-  if (kind === "open") {
+  if (!submission) {
     const button = (
       <button type="button" className={className} onClick={onOpen} aria-label={quest.prompt}>
         {media}
@@ -326,26 +469,10 @@ function Well({
     return <ViewTransition name={`quest-${quest.id}`}>{button}</ViewTransition>;
   }
 
-  const locked = kind === "later" || kind === "past";
-
   return (
-    <div className={className} aria-hidden={kind === "later"}>
+    <div className={className}>
       {media}
-      {locked ? (
-        <span className="well-lock">
-          <LockIcon />
-        </span>
-      ) : null}
-      {kind === "filled" ? <span className="seal" aria-hidden /> : null}
+      <span className="seal" aria-hidden />
     </div>
-  );
-}
-
-function LockIcon({ size = 18 }: { size?: number }) {
-  return (
-    <svg className="lock" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="5" y="11" width="14" height="10" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
   );
 }

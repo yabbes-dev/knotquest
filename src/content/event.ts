@@ -21,10 +21,16 @@ export type Phase = {
 
 export type Quest = {
   id: string;
-  chapter: ChapterId;
   prompt: string;
   kind: QuestKind;
+  custom?: boolean;
   seconds?: number;
+};
+
+export const SELFIE: Quest = {
+  id: "ootd",
+  prompt: "A selfie of what you're wearing.",
+  kind: "photo",
 };
 
 export const PHASES: readonly Phase[] = [
@@ -73,56 +79,12 @@ export const PHASES: readonly Phase[] = [
 ];
 
 export const QUESTS: readonly Quest[] = [
-  {
-    id: "glance",
-    chapter: "arrival",
-    prompt: "Someone you want to remember.",
-    kind: "photo",
-  },
-  {
-    id: "hands",
-    chapter: "arrival",
-    prompt: "Hands. Rings, mehndi, or two people holding on.",
-    kind: "photo",
-  },
-  {
-    id: "arrival-room",
-    chapter: "arrival",
-    prompt: "A short clip of the room as you come in.",
-    kind: "video",
-    seconds: 4,
-  },
-  {
-    id: "shoes",
-    chapter: "meal",
-    prompt: "The shoes under the table.",
-    kind: "photo",
-  },
-  {
-    id: "glass",
-    chapter: "meal",
-    prompt: "A toast, or a drink being poured.",
-    kind: "photo",
-  },
-  {
-    id: "laugh",
-    chapter: "meal",
-    prompt: "Someone laughing. No need to pose.",
-    kind: "photo",
-  },
-  {
-    id: "dance-edge",
-    chapter: "party",
-    prompt: "A short clip from beside the dance floor.",
-    kind: "video",
-    seconds: 6,
-  },
-  {
-    id: "detail",
-    chapter: "party",
-    prompt: "A small detail from the party.",
-    kind: "photo",
-  },
+  { id: "glance", prompt: "Someone you want to remember.", kind: "photo" },
+  { id: "hands", prompt: "Hands. Rings, mehndi, or two people holding on.", kind: "photo" },
+  { id: "shoes", prompt: "The shoes under the table.", kind: "photo" },
+  { id: "toast", prompt: "A toast, or a drink being poured.", kind: "photo" },
+  { id: "laugh", prompt: "Someone laughing. No need to pose.", kind: "photo" },
+  { id: "custom", prompt: "Your own", kind: "photo", custom: true },
 ];
 
 export function isPhaseId(value: string): value is PhaseId {
@@ -135,6 +97,18 @@ export function phaseById(id: PhaseId): Phase {
   return phase;
 }
 
+export const NUDGES = [
+  { id: "dinner", text: "It's dinner time. Take a photo to complete your card." },
+  { id: "party", text: "The party has started. Take a photo if you still have one left." },
+  { id: "reminder", text: "Your card is still open. Take another photo when you have a moment." },
+  { id: "last", text: "Last call for photos. The wall would love one more." },
+] as const;
+
+export function nudgeById(id: string) {
+  return NUDGES.find((item) => item.id === id) ?? null;
+}
+
 export function questById(id: string): Quest | null {
+  if (id === SELFIE.id) return SELFIE;
   return QUESTS.find((quest) => quest.id === id) ?? null;
 }
