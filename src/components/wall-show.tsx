@@ -41,6 +41,8 @@ export function WallShow() {
   const premiere = preview || state?.phase === "premiere";
   const needsGate = Boolean(premiere && state?.hasAudio && !armed);
   const frame = frames.length > 0 ? frames[Math.min(index, frames.length - 1)] : null;
+  const frameId = frame?.id ?? null;
+  const frameKind = frame?.kind ?? null;
   const orientation =
     measured && frame && measured.id === frame.id ? measured.orientation : "portrait";
 
@@ -53,12 +55,13 @@ export function WallShow() {
   }
 
   useEffect(() => {
-    if (!frame || frame.kind === "video" || needsGate) return;
+    if (!frameId || frameKind === "video" || needsGate) return;
+    const count = frames.length;
     const timer = window.setTimeout(() => {
-      setIndex((current) => (frames.length ? (current + 1) % frames.length : 0));
+      setIndex((current) => (count ? (current + 1) % count : 0));
     }, 7000);
     return () => window.clearTimeout(timer);
-  }, [frame, frames.length, needsGate]);
+  }, [frameId, frameKind, frames.length, needsGate]);
 
   function advance() {
     setIndex((current) => (frames.length ? (current + 1) % frames.length : 0));
