@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Geist } from "next/font/google";
+import { Allura, Cormorant_Garamond, Instrument_Sans } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
-const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-serif" });
+const instrument = Instrument_Sans({ subsets: ["latin"], variable: "--font-sans" });
+const cormorant = Cormorant_Garamond({ subsets: ["latin"], variable: "--font-serif" });
+const allura = Allura({ subsets: ["latin"], weight: "400", variable: "--font-wedding-script" });
 
 export const metadata: Metadata = {
   title: "Aavarté",
@@ -14,15 +15,16 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F6F1E6",
+  themeColor: "#F5F3EA",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={cn("h-full", geist.variable, fraunces.variable)}>
+    <html lang="en" className={cn("h-full", instrument.variable, cormorant.variable, allura.variable)}>
       <body className="min-h-full">{children}</body>
     </html>
   );

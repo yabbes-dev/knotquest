@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Today we choose each other forever.",
     start_url: "/",
     display: "standalone",
-    background_color: "#F6F1E6",
-    theme_color: "#F6F1E6",
+    background_color: "#F5F3EA",
+    theme_color: "#F5F3EA",
   };
 }

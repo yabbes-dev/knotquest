@@ -143,8 +143,8 @@ export function HostApp() {
 
   if (!authed) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-background p-6">
-        <Card className="w-full max-w-sm">
+      <main className="wedding-stripe flex min-h-dvh items-center justify-center p-6">
+        <Card className="w-full max-w-sm rounded-sm border shadow-none ring-0">
           <CardHeader>
             <CardTitle>Host</CardTitle>
             <CardDescription>The pin for the evening.</CardDescription>
@@ -180,17 +180,17 @@ export function HostApp() {
     <main className="min-h-dvh bg-background">
       <div className="mx-auto flex w-full max-w-lg flex-col gap-6 px-5 py-8">
         <div className="flex items-center justify-between gap-4">
-          <h1 className="font-heading text-2xl font-medium">Host</h1>
+          <h1 className="font-heading text-4xl font-medium">Host</h1>
           <Button variant="outline" render={<a href="/wall" />}>
             Open the wall
           </Button>
         </div>
-        <Card>
-          <CardHeader>
-            <CardTitle>Photo timer</CardTitle>
+        <Card className="gap-3 rounded-none border-0 border-t bg-transparent py-4 shadow-none ring-0">
+          <CardHeader className="px-0">
+            <CardTitle className="text-2xl">Photo timer</CardTitle>
             <CardDescription>Each photo stays up for {seconds} seconds. A video plays through.</CardDescription>
           </CardHeader>
-          <CardContent className="flex gap-2">
+          <CardContent className="flex gap-2 px-0">
             <Button type="button" variant="outline" disabled={!state || seconds <= PHOTO_DWELL.min} onClick={() => void setDwell(seconds - 1)}>
               Shorter
             </Button>
@@ -199,14 +199,14 @@ export function HostApp() {
             </Button>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Reminders</CardTitle>
+        <Card className="gap-3 rounded-none border-0 border-t bg-transparent py-4 shadow-none ring-0">
+          <CardHeader className="px-0">
+            <CardTitle className="text-2xl">Reminders</CardTitle>
             <CardDescription>iPhones only get the panel alert after the page is added to the Home Screen.</CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-2">
+          <CardContent className="flex flex-col gap-2 px-0">
             {NUDGES.map((item) => (
-              <Button key={item.id} type="button" variant="secondary" disabled={sending !== null} onClick={() => void sendNudge(item.id)}>
+              <Button key={item.id} type="button" variant="secondary" className="h-auto min-h-11 justify-start whitespace-normal py-2 text-left" disabled={sending !== null} onClick={() => void sendNudge(item.id)}>
                 {sending === item.id ? "Sending" : item.text}
               </Button>
             ))}
@@ -214,13 +214,13 @@ export function HostApp() {
           </CardContent>
         </Card>
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
-        <Card>
-          <CardHeader>
-            <CardTitle>Photos</CardTitle>
+        <Card className="gap-3 rounded-none border-0 border-t bg-transparent py-4 shadow-none ring-0">
+          <CardHeader className="px-0">
+            <CardTitle className="text-2xl">Photos</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3">
+          <CardContent className="flex flex-col gap-3 px-0">
             {frames.map((submission) => (
-              <div key={submission.id} className="flex items-center justify-between gap-3">
+              <div key={submission.id} className="flex items-center justify-between gap-3 border-b py-2">
                 <div className="min-w-0">
                   <p className="text-sm font-medium">{submission.guestName}</p>
                   <p className="truncate text-sm text-muted-foreground">{submission.prompt || "A photo"}</p>

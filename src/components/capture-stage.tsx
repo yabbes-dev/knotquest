@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Send, X } from "lucide-react";
 import { QUEST_ART, QUESTS, type Quest } from "@/content/event";
+import type { Submission } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const HOLD_MS = 280;
@@ -12,6 +13,8 @@ const LENSES: Quest[] = [
   ...QUESTS.filter((quest) => quest.custom),
   ...QUESTS.filter((quest) => !quest.custom),
 ];
+
+export type CaptureDraft = { blob: Blob; kind: "photo" | "video"; lens: number; caption: string };
 
 type Stage = "starting" | "live" | "recording" | "review" | "sending";
 
@@ -23,21 +26,27 @@ export function CaptureStage({
   only,
   photoOnly = false,
   onClose,
+  draft,
+  onDraftChange,
+  onSendingChange,
 }: {
   guestId: string;
   doneIds?: string[];
-  onSaved: () => void;
+  onSaved: (submission: Submission) => void;
   facing?: "user" | "environment";
   only?: Quest;
   photoOnly?: boolean;
   onClose?: () => void;
+  draft?: CaptureDraft | null;
+  onDraftChange?: (draft: CaptureDraft | null) => void;
+  onSendingChange?: (sending: boolean) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const limitRef = useRef<number | null>(null);
   const holdTimer = useRef<number | null>(null);
-  const blobRef = useRef<Blob | null>(null);
+  const blobRef = useRef<Blob | null>(draft?.blob ?? null);
   const held = useRef(false);
   const modeRef = useRef<"idle" | "recording">("idle");
   const stageRef = useRef<Stage>("starting");
@@ -45,12 +54,13 @@ export function CaptureStage({
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const swipeRef = useRef<{ x: number; y: number } | null>(null);
 
-  const [stage, setStage] = useState<Stage>("starting");
-  const [selected, setSelected] = useState(0);
+  const [stage, setStage] = useState<Stage>(draft ? "review" : "starting");
+  const [selected, setSelected] = useState(draft?.lens ?? 0);
   const [error, setError] = useState<string | null>(null);
+  const [previewBlob, setPreviewBlob] = useState<Blob | null>(draft?.blob ?? null);
   const [reviewUrl, setReviewUrl] = useState<string | null>(null);
-  const [mediaKind, setMediaKind] = useState<"photo" | "video" | null>(null);
-  const [caption, setCaption] = useState("");
+  const [mediaKind, setMediaKind] = useState<"photo" | "video" | null>(draft?.kind ?? null);
+  const [caption, setCaption] = useState(draft?.caption ?? "");
   const [progress, setProgress] = useState(0);
   const [attempt, setAttempt] = useState(0);
 
@@ -122,10 +132,15 @@ export function CaptureStage({
   }, [stage, attempt, facing, photoOnly]);
 
   useEffect(() => {
+    if (!previewBlob) return;
+    const url = URL.createObjectURL(previewBlob);
+    let active = true;
+    queueMicrotask(() => { if (active) setReviewUrl(url); });
     return () => {
-      if (reviewUrl) URL.revokeObjectURL(reviewUrl);
+      active = false;
+      URL.revokeObjectURL(url);
     };
-  }, [reviewUrl]);
+  }, [previewBlob]);
 
   useEffect(() => {
     const element = videoRef.current;
@@ -140,8 +155,9 @@ export function CaptureStage({
     const total = MAX_SECONDS * 1000;
     let frame = 0;
     const tick = (now: number) => {
-      setProgress(Math.min(1, (now - started) / total));
-      frame = window.requestAnimationFrame(tick);
+      const elapsed = Math.min(1, (now - started) / total);
+      setProgress(elapsed);
+      if (elapsed < 1) frame = window.requestAnimationFrame(tick);
     };
     frame = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(frame);
@@ -153,10 +169,8 @@ export function CaptureStage({
     const element = videoRef.current;
     if (element) element.srcObject = null;
     stopStream();
-    setReviewUrl((current) => {
-      if (current) URL.revokeObjectURL(current);
-      return URL.createObjectURL(blob);
-    });
+    setPreviewBlob(blob);
+    onDraftChange?.({ blob, kind, lens: selected, caption });
     setProgress(0);
     setStage("review");
   }
@@ -261,10 +275,10 @@ export function CaptureStage({
   }
 
   function discard() {
-    setReviewUrl((current) => {
-      if (current) URL.revokeObjectURL(current);
-      return null;
-    });
+    setPreviewBlob(null);
+    setReviewUrl(null);
+    setCaption("");
+    onDraftChange?.(null);
     blobRef.current = null;
     setMediaKind(null);
     setError(null);
@@ -281,6 +295,7 @@ export function CaptureStage({
       setError("Add a caption.");
       return;
     }
+    onSendingChange?.(true);
     setStage("sending");
     setError(null);
     const body = new FormData();
@@ -298,19 +313,22 @@ export function CaptureStage({
         setStage("review");
         return;
       }
+      const submission = (await response.json()) as Submission;
       setCaption("");
-      onSaved();
-      if (!onClose) discard();
+      onDraftChange?.(null);
+      onSaved(submission);
     } catch {
       setError("That didn't send. The wifi may be busy. Try again.");
       setStage("review");
+    } finally {
+      onSendingChange?.(false);
     }
   }
 
   function choose(next: number) {
     const index = Math.max(0, Math.min(LENSES.length - 1, next));
     setSelected(index);
-    itemRefs.current[index]?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    itemRefs.current[index]?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", inline: "center", block: "nearest" });
   }
 
   function onStripScroll() {
@@ -338,26 +356,21 @@ export function CaptureStage({
     <div className="relative min-h-0 flex-1 bg-black text-white">
       <video
         ref={videoRef}
-        className={cn("absolute inset-0 size-full object-cover", photoReview && "hidden")}
+        className={cn("absolute inset-0 size-full object-cover", reviewing && "object-contain", photoReview && "hidden")}
         autoPlay
         muted
         playsInline
-        loop={stage === "review"}
-        src={stage === "review" && reviewUrl && mediaKind === "video" ? reviewUrl : undefined}
+        loop={reviewing}
+        src={reviewing && reviewUrl && mediaKind === "video" ? reviewUrl : undefined}
       />
       {photoReview ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img className="absolute inset-0 size-full object-cover" src={reviewUrl} alt="" />
-      ) : null}
-      {stage === "recording" ? (
-        <span
-          className="absolute inset-x-0 top-0 z-10 h-1 origin-left bg-white"
-          style={{ transform: `scaleX(${Math.max(0.04, 1 - progress)})` }}
-        />
+        <img className="absolute inset-0 size-full object-contain" src={reviewUrl} alt="" />
       ) : null}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black via-black/70 to-transparent pt-16">
         <div className="pointer-events-auto">
-        {error ? <p className="px-6 pb-2 text-center text-sm text-red-200">{error}</p> : null}
+        {stage === "sending" ? <p role="status" className="pb-2 text-center text-sm">Posting…</p> : null}
+        {error ? <p role="alert" className="px-6 pb-2 text-center text-sm text-red-200">{error}</p> : null}
         {stage === "starting" && error ? (
           <div className="flex justify-center pb-3">
             <button type="button" className="text-sm underline" onClick={() => setAttempt((value) => value + 1)}>
@@ -370,7 +383,13 @@ export function CaptureStage({
             {quest.custom ? (
               <input
                 value={caption}
-                onChange={(event) => setCaption(event.target.value)}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setCaption(value);
+                  if (blobRef.current && mediaKind) {
+                    onDraftChange?.({ blob: blobRef.current, kind: mediaKind, lens: selected, caption: value });
+                  }
+                }}
                 maxLength={80}
                 placeholder="Add a caption"
                 aria-label="Caption"
@@ -392,7 +411,7 @@ export function CaptureStage({
             <div
               ref={scrollerRef}
               onScroll={onStripScroll}
-              className="flex snap-x snap-mandatory items-center overflow-x-auto scroll-px-6 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="flex snap-x snap-mandatory items-center overflow-x-auto scroll-px-6 [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               <div className="w-[calc(50%-36px)] shrink-0" />
               {LENSES.map((lens, index) => {
@@ -411,8 +430,8 @@ export function CaptureStage({
                   >
                     <span
                       className={cn(
-                        "relative block size-14 overflow-hidden rounded-full bg-[#F6F1E6] transition-transform",
-                        active ? "scale-110 ring-2 ring-white" : "opacity-80",
+                        "relative block size-14 overflow-hidden rounded-full bg-[#F5F3EA] transition-transform",
+                        active ? "scale-110 ring-2 ring-[#dbe2c7]" : "opacity-80",
                       )}
                     >
                       {QUEST_ART[lens.id] ? (
@@ -460,8 +479,8 @@ export function CaptureStage({
           <button
             type="button"
             className={cn(
-              "flex size-[76px] items-center justify-center rounded-full border-4 border-[#C6A15A] bg-[#F6F1E6] text-[#3A2418] transition-transform select-none touch-none disabled:opacity-40",
-              stage === "recording" && "scale-105 border-[5px] bg-transparent text-white",
+              "relative flex size-[76px] items-center justify-center rounded-full border-4 border-[#a1aa87] bg-[#F5F3EA] text-[#30392a] shadow-[0_4px_0_#626e51,0_7px_16px_#0008] transition-[transform,box-shadow] duration-150 ease-out select-none touch-none disabled:opacity-40 active:enabled:translate-y-0.5 active:enabled:shadow-[0_2px_0_#626e51] motion-reduce:transition-none",
+              stage === "recording" && "border-white/25 bg-black/40 text-white shadow-none active:enabled:translate-y-0 active:enabled:shadow-none",
             )}
             disabled={stage === "starting" || stage === "sending" || (reviewing && sendDisabled)}
             aria-label={reviewing ? "Send" : photoOnly ? "Take photo" : "Take photo or hold to record"}
@@ -469,10 +488,24 @@ export function CaptureStage({
             onPointerUp={reviewing ? undefined : onShutterUp}
             onPointerCancel={reviewing ? undefined : onShutterUp}
             onContextMenu={(event) => event.preventDefault()}
-            onClick={reviewing ? () => void send() : undefined}
+            onClick={(event) => {
+              if (reviewing) void send();
+              else if (event.detail === 0) void takePhoto();
+            }}
           >
-            {stage === "recording" ? <span className="size-7 rounded-md bg-white" /> : null}
-            {reviewing ? <Send className="size-7" /> : null}
+            {stage === "recording" ? (
+              <>
+                <svg aria-hidden="true" viewBox="0 0 76 76" className="pointer-events-none absolute -inset-1 size-[76px] -rotate-90 text-[#dbe2c7]">
+                  <circle cx="38" cy="38" r="35.5" pathLength="1" fill="none" stroke="currentColor" strokeWidth="4"
+                    strokeDasharray="1" strokeDashoffset={progress} />
+                </svg>
+                <span className="size-7 rounded-md bg-white" />
+              </>
+            ) : null}
+            <Send aria-hidden="true" className={cn(
+              "absolute size-7 transition-[opacity,transform] duration-150 motion-reduce:transition-none",
+              reviewing ? "scale-100 opacity-100" : "scale-75 opacity-0",
+            )} />
           </button>
           <span />
         </div>

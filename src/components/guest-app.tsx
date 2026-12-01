@@ -1,12 +1,13 @@
 "use client";
 
-import { startTransition, useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRightIcon } from "lucide-react";
-import { CaptureStage } from "@/components/capture-stage";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRightIcon, Camera } from "lucide-react";
+import { CaptureStage, type CaptureDraft } from "@/components/capture-stage";
 import { EventHome } from "@/components/event-home";
 import { GuestGallery } from "@/components/guest-gallery";
 import { GuestNav, type GuestTab } from "@/components/guest-nav";
 import { GuestProfile } from "@/components/guest-profile";
+import { WeddingHero, WeddingMonogram } from "@/components/wedding-masthead";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -34,7 +35,40 @@ export function GuestApp() {
   const [install, setInstall] = useState<"safari" | "inapp" | "ready">("ready");
   const [atHome, setAtHome] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
-  const [tab, setTab] = useState<GuestTab>("capture");
+  const [tab, setTab] = useState<GuestTab>("home");
+
+  const [draft, setDraft] = useState<CaptureDraft | null>(null);
+  const [posting, setPosting] = useState(false);
+  const guestScroll = useRef<HTMLDivElement>(null);
+  const galleryScroll = useRef(0);
+
+  function changeTab(next: GuestTab) {
+    if (tab === "gallery") galleryScroll.current = guestScroll.current?.scrollTop ?? 0;
+    setTab(next);
+  }
+
+  useEffect(() => {
+    if (guestScroll.current) guestScroll.current.scrollTop = tab === "gallery" ? galleryScroll.current : 0;
+  }, [tab]);
+
+  const guestShell = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const shell = guestShell.current;
+    if (tab !== "capture" || !viewport || !shell) return;
+    function resize() {
+      if (viewport && shell && viewport.scale === 1) {
+        shell.style.setProperty("--capture-height", `${viewport.height}px`);
+      }
+    }
+    resize();
+    viewport.addEventListener("resize", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      shell.style.removeProperty("--capture-height");
+    };
+  }, [tab]);
 
   const load = useCallback(async () => {
     const response = await fetch("/api/state", { cache: "no-store" });
@@ -100,6 +134,13 @@ export function GuestApp() {
   const showSelfieCamera = capturing === "selfie" && !selfie;
   if (capturing === "selfie" && selfie) setCapturing(null);
 
+  function showPostedSubmission(submission: Submission) {
+    setState((current) => current && {
+      ...current,
+      submissions: [...current.submissions.filter((item) => item.id !== submission.id), submission],
+    });
+  }
+
   function allowReminders() {
     void startReminders().then(() => {
       setRemindersOffer(remindersSupported() && Notification.permission === "default");
@@ -147,7 +188,9 @@ export function GuestApp() {
     setName("");
     setCapturing(null);
     setLoggingIn(false);
-    setTab("capture");
+    setTab("home");
+    galleryScroll.current = 0;
+    setDraft(null);
     setError(null);
   }
 
@@ -160,7 +203,6 @@ export function GuestApp() {
     }
     setSavingName(true);
     setError(null);
-    const reminders = startReminders();
     try {
       const response = await fetch(`/api/guests?name=${encodeURIComponent(trimmed)}`, { cache: "no-store" });
       const payload = (await response.json()) as GuestSession & { error?: string };
@@ -179,23 +221,16 @@ export function GuestApp() {
       setError("Can't reach the wedding just now. Try again in a moment.");
     } finally {
       setSavingName(false);
-      void reminders.then(() => {
-        setRemindersOffer(remindersSupported() && Notification.permission === "default");
-      });
     }
   }
 
   async function saveName(event: React.FormEvent) {
     event.preventDefault();
     if (!name.trim() || !selfie) return;
-    const reminders = startReminders();
     const saved = await claimName();
     if (!saved) return;
     sessionStorage.removeItem(STAY_KEY);
     setAtHome(true);
-    void reminders.then(() => {
-      setRemindersOffer(remindersSupported() && Notification.permission === "default");
-    });
   }
 
   async function beginSelfie() {
@@ -203,14 +238,10 @@ export function GuestApp() {
       setError("Enter your name.");
       return;
     }
-    const reminders = startReminders();
     const saved = await claimName();
     if (!saved) return;
     sessionStorage.setItem(STAY_KEY, "1");
     startTransition(() => setCapturing("selfie"));
-    void reminders.then(() => {
-      setRemindersOffer(remindersSupported() && Notification.permission === "default");
-    });
   }
 
   const nudge =
@@ -243,7 +274,7 @@ export function GuestApp() {
 
   if (install !== "ready") {
     return (
-      <main className="flex min-h-dvh flex-col bg-background p-6">
+      <main className="wedding-stripe flex min-h-dvh flex-col p-6">
         <HomeScreen
           inApp={install === "inapp"}
           onSkip={() => {
@@ -259,16 +290,15 @@ export function GuestApp() {
     return (
       <main className="flex h-dvh flex-col bg-black">
         {notice}
-        {reminders}
         <CaptureStage
           guestId={guest.id}
           facing="user"
           only={SELFIE}
           photoOnly
           onClose={() => startTransition(() => setCapturing(null))}
-          onSaved={() => {
+          onSaved={(submission) => {
+            showPostedSubmission(submission);
             startTransition(() => setCapturing(null));
-            void load();
           }}
         />
       </main>
@@ -278,9 +308,9 @@ export function GuestApp() {
   if (!atHome || !guest) {
     if (loggingIn) {
       return (
-        <main className="flex min-h-dvh flex-col bg-background p-6">
+        <main className="wedding-stripe flex min-h-dvh flex-col p-6">
           {notice}
-          <Card className="m-auto w-full max-w-sm">
+          <Card className="m-auto w-full max-w-sm rounded-sm border shadow-none ring-0">
             <CardHeader>
               <CardTitle>Already joined the party?</CardTitle>
               <CardDescription>Use the name you entered the first time.</CardDescription>
@@ -323,81 +353,77 @@ export function GuestApp() {
     }
 
     return (
-      <main className="relative flex min-h-dvh flex-col overflow-hidden bg-background p-6">
+      <main className="min-h-dvh bg-background">
         {notice}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          className="pointer-events-none absolute -top-8 -right-16 w-64 rotate-12"
-          src="/illustrations/leaf.svg"
-          alt=""
-        />
-        <Card className="relative z-10 m-auto w-full max-w-sm">
-          <CardHeader>
-            <p className="text-sm tracking-[0.18em] text-primary uppercase">Aavarté</p>
-            <CardTitle className="text-2xl leading-tight">Today we choose each other forever</CardTitle>
-            <CardDescription>Dheeraj & Sandra · 30 November 2025. The photos may be shown on the screen tonight.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form className="flex flex-col gap-5" onSubmit={(event) => void saveName(event)}>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="guest-name">Your name</Label>
-                <Input
-                  id="guest-name"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  autoComplete="given-name"
-                  autoCapitalize="words"
-                  enterKeyHint="done"
-                  maxLength={24}
-                />
-              </div>
-              {error ? <p className="text-sm text-destructive">{error}</p> : null}
-              <div className="flex flex-col gap-2">
-                <Label>OOTD</Label>
-                {selfie ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img className="aspect-3/4 w-40 rounded-xl object-cover ring-1 ring-foreground/10" src={selfie.url} alt="" />
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="aspect-3/4 h-auto w-40"
-                    disabled={savingName}
-                    onClick={() => void beginSelfie()}
-                  >
+        <header className="wedding-stripe flex justify-center px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-5">
+          <WeddingMonogram />
+        </header>
+        <WeddingHero title="Today we choose each other forever" />
+        <div className="mx-auto w-full max-w-sm px-6 pt-5 pb-10">
+          <header className="mb-7 text-center">
+            <h2 className="font-heading text-4xl font-medium leading-none">Dheeraj &amp; Sandra</h2>
+            <p className="mt-3 text-xs tracking-[0.18em] uppercase">30 November 2025</p>
+          </header>
+          <form className="flex flex-col gap-5" onSubmit={(event) => void saveName(event)}>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="guest-name">Your name</Label>
+              <Input
+                id="guest-name"
+                className="h-12 rounded-none border-x-0 border-t-0 bg-transparent px-0 text-base shadow-none"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                autoComplete="given-name"
+                autoCapitalize="words"
+                enterKeyHint="done"
+                maxLength={24}
+              />
+            </div>
+            {error ? <p className="text-sm text-destructive">{error}</p> : null}
+            <div className="flex items-center gap-4 border-y border-border py-4">
+              {selfie ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="size-20 shrink-0 rounded-full border border-border object-cover p-1" src={selfie.url} alt="Your outfit selfie" />
+              ) : (
+                <span className="grid size-16 shrink-0 place-items-center rounded-full bg-secondary text-primary"><Camera aria-hidden="true" /></span>
+              )}
+              <div>
+                <h2 className="font-heading text-2xl font-semibold">OOTD</h2>
+                <p className="text-sm text-muted-foreground">Your selfie and shared photos may appear in Gallery and on the wedding screen.</p>
+                {!selfie && (
+                  <Button type="button" variant="link" className="mt-1 h-10 px-0" disabled={savingName} onClick={() => void beginSelfie()}>
                     Take the selfie
                   </Button>
                 )}
               </div>
-              <Button type="submit" className="self-end" size="icon-lg" disabled={!name.trim() || !selfie || savingName} aria-label="Continue">
-                <ArrowRightIcon />
+            </div>
+            <Button type="submit" className="h-12 w-full rounded-full" disabled={!name.trim() || !selfie || savingName}>
+              Continue <ArrowRightIcon />
+            </Button>
+            <p className="text-sm text-muted-foreground">
+              Already joined the party?{" "}
+              <Button
+                type="button"
+                variant="link"
+                className="h-auto px-0"
+                onClick={() => {
+                  setLoggingIn(true);
+                  setError(null);
+                }}
+              >
+                Login
               </Button>
-              <p className="text-sm text-muted-foreground">
-                Already joined the party?{" "}
-                <Button
-                  type="button"
-                  variant="link"
-                  className="h-auto px-0"
-                  onClick={() => {
-                    setLoggingIn(true);
-                    setError(null);
-                  }}
-                >
-                  Login
-                </Button>
-              </p>
-            </form>
-          </CardContent>
-        </Card>
+            </p>
+          </form>
+        </div>
       </main>
     );
   }
 
   if (!state) {
     return (
-      <main className="flex min-h-dvh flex-col bg-background p-6">
+      <main className="wedding-stripe flex min-h-dvh flex-col p-6">
         {notice}
-        <Card className="m-auto w-full max-w-sm">
+        <Card className="m-auto w-full max-w-sm rounded-sm border shadow-none ring-0">
           <CardHeader>
             <CardTitle>Aavarté</CardTitle>
             <CardDescription>{error ?? "One moment."}</CardDescription>
@@ -408,29 +434,46 @@ export function GuestApp() {
   }
 
   return (
-    <main
-      className={cn(
-        "flex flex-col pb-[calc(4rem+env(safe-area-inset-bottom))]",
-        tab === "capture" ? "h-dvh overflow-hidden bg-black" : "min-h-dvh bg-background",
-      )}
-    >
+    <main ref={guestShell} className={cn(
+      "flex h-dvh flex-col overflow-hidden pb-[calc(4.5rem+env(safe-area-inset-bottom))]",
+      tab === "capture" ? "h-[var(--capture-height,100dvh)] bg-black" : "bg-background",
+    )}>
       {notice}
-      {reminders}
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        <div className="absolute top-3 right-4 z-20">
-          <GuestProfile name={guest.name} selfieUrl={selfie?.url} onLogout={logOut} />
+      <header className={cn(
+        "z-20 w-full px-5 pt-[env(safe-area-inset-top)]",
+        tab === "capture" ? "pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/60 to-transparent text-white" : "wedding-stripe border-b border-border",
+      )}>
+        <div className="mx-auto flex h-16 max-w-lg items-center justify-between">
+          <div className="flex items-center gap-3">
+            {tab === "capture" ? null : <WeddingMonogram />}
+            <span className="font-heading text-2xl tracking-wide">Aavarté</span>
+          </div>
+          <div className="pointer-events-auto">
+            <GuestProfile name={guest.name} selfieUrl={selfie?.url} onLogout={() => { if (!posting) logOut(); }} />
+          </div>
         </div>
-        {tab === "home" ? <EventHome submissions={state.submissions} /> : null}
-        {tab === "gallery" ? <GuestGallery submissions={state.submissions} /> : null}
-        {tab === "capture" ? (
-          <CaptureStage
-            guestId={guest.id}
-            doneIds={QUESTS.filter((quest) => mine.has(quest.id)).map((quest) => quest.id)}
-            onSaved={() => void load()}
-          />
-        ) : null}
-      </div>
-      <GuestNav tab={tab} onChange={setTab} />
+      </header>
+      {tab === "capture" ? (
+        <CaptureStage
+          guestId={guest.id}
+          draft={draft}
+          onDraftChange={setDraft}
+          onSendingChange={setPosting}
+          doneIds={QUESTS.filter((quest) => mine.has(quest.id)).map((quest) => quest.id)}
+          onSaved={(submission) => {
+            showPostedSubmission(submission);
+            galleryScroll.current = 0;
+            changeTab("gallery");
+          }}
+        />
+      ) : (
+        <div ref={guestScroll} className="min-h-0 flex-1 overflow-y-auto">
+          {tab === "home" ? (
+            <EventHome submissions={state.submissions} onCapture={() => changeTab("capture")} onGallery={() => changeTab("gallery")} reminders={reminders} />
+          ) : <GuestGallery submissions={state.submissions} />}
+        </div>
+      )}
+      <GuestNav tab={tab} onChange={changeTab} disabled={posting} />
     </main>
   );
 }
@@ -447,7 +490,7 @@ function homeScreenAsk(): "safari" | "inapp" | "ready" {
 
 function HomeScreen({ inApp, onSkip }: { inApp: boolean; onSkip: () => void }) {
   return (
-    <Card className="m-auto w-full max-w-sm">
+    <Card className="m-auto w-full max-w-sm rounded-sm border shadow-none ring-0">
       <CardHeader>
         <CardTitle>{inApp ? "Open it in Safari" : "Add it to your Home Screen"}</CardTitle>
         <CardDescription>

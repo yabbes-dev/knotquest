@@ -11,10 +11,10 @@ const ITEMS: { id: GuestTab; label: string; icon: typeof House }[] = [
   { id: "gallery", label: "Gallery", icon: Images },
 ];
 
-export function GuestNav({ tab, onChange }: { tab: GuestTab; onChange: (tab: GuestTab) => void }) {
+export function GuestNav({ tab, onChange, disabled }: { tab: GuestTab; onChange: (tab: GuestTab) => void; disabled?: boolean }) {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)]">
-      <div className="mx-auto grid h-16 max-w-md grid-cols-3">
+    <nav aria-label="Guest navigation" className="fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)]">
+      <div className="mx-auto grid h-[4.5rem] max-w-lg grid-cols-3">
         {ITEMS.map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
@@ -24,12 +24,18 @@ export function GuestNav({ tab, onChange }: { tab: GuestTab; onChange: (tab: Gue
               type="button"
               className={cn(
                 "flex flex-col items-center justify-center gap-1 text-xs font-medium",
-                active ? "text-foreground" : "text-muted-foreground",
+                active ? "text-primary underline underline-offset-4" : "text-muted-foreground",
               )}
+              disabled={disabled}
               aria-current={active ? "page" : undefined}
               onClick={() => onChange(item.id)}
             >
-              <Icon className="size-5" />
+              <span className={cn(
+                "grid size-7 place-items-center",
+                item.id === "capture" && "size-9 rounded-full border border-primary bg-secondary text-primary",
+              )}>
+                <Icon aria-hidden="true" className="size-5" />
+              </span>
               {item.label}
             </button>
           );
