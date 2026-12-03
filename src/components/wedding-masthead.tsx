@@ -17,9 +17,23 @@ export function WeddingHero({
   tall?: boolean;
 }) {
   return (
-    <section className={tall ? "wedding-hero wedding-hero--tall" : "wedding-hero"}>
+    <section
+      className={tall ? "wedding-hero wedding-hero--tall after:hidden" : "wedding-hero"}
+      style={tall ? {
+        borderRadius: "1.25rem",
+        width: "70%",
+        height: "50dvh",
+        flex: "none",
+        padding: "clamp(0.25rem, 1.5dvh, 1rem) 0.75rem",
+      } : undefined}
+    >
       <div className="wedding-hero__content">
-        <h1 className="wedding-hero__title">{title}</h1>
+        <h1
+          className="wedding-hero__title"
+          style={tall ? { fontSize: "min(12vw, 5.5dvh, 4rem)" } : undefined}
+        >
+          {title}
+        </h1>
         {children}
       </div>
     </section>

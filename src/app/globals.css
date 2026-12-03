@@ -1084,12 +1084,18 @@ body {
   text-wrap: balance;
 }
 
-.wedding-film-action {
-  border: 1px solid rgb(251 250 245 / 85%);
-  background: rgb(38 48 32 / 65%);
-  color: #fbfaf5;
+@media (prefers-reduced-motion: no-preference) {
+  .mehndi-accent {
+    animation: mehndi-sway 7s ease-in-out infinite;
+  }
 }
 
-.wedding-film-action:hover {
-  background: #30392a;
+@keyframes mehndi-sway {
+  0%, 100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -7px;
+    scale: 1.08;
+  }
 }

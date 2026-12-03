@@ -459,7 +459,7 @@ export function GuestApp() {
       ) : (
         <div ref={guestScroll} data-gallery-scroll={tab === "gallery" ? "" : undefined} className={cn("min-h-0 flex-1", tab === "gallery" && "overflow-y-auto")}>
           {tab === "home" ? (
-            <EventHome onCapture={() => changeTab("capture")} onGallery={() => changeTab("gallery")} reminders={reminders} profile={profile} />
+            <EventHome reminders={reminders} profile={profile} />
           ) : <GuestGallery submissions={state.submissions} profile={profile} />}
         </div>
       )}
