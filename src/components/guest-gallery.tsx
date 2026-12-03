@@ -23,8 +23,8 @@ function GalleryPrint({ id, index, children }: { id: string; index: number; chil
       const revealThreshold = 0.08;
       const entrance = gsap.fromTo(
         element,
-        { opacity: 0, y: 22, rotation: index % 2 === 1 ? -2 : 2 },
-        { opacity: 1, y: 0, rotation: 0, duration: 0.44, ease: "power3.out", paused: true, immediateRender: false },
+        { opacity: 0, "--print-reveal-y": "22px" },
+        { opacity: 1, "--print-reveal-y": "0px", duration: 0.44, ease: "power3.out", paused: true, immediateRender: false },
       );
 
       const reveal = () => {
@@ -65,6 +65,7 @@ function GalleryPrint({ id, index, children }: { id: string; index: number; chil
         background: "#fffefa",
         boxShadow: "0 1px 3px rgb(48 57 42 / 15%), 0 8px 18px rgb(48 57 42 / 16%)",
         rotate: `${right ? tilt : -tilt}deg`,
+        translate: "0 var(--print-reveal-y, 0px)",
       }}
     >
       {children}
