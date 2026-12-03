@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { WeddingHero } from "@/components/wedding-masthead";
+import { guestCardStage } from "@/lib/guest-card-layout";
 
 const mehndiAccents = [
   { placement: "left-[32%] top-[6%] size-9 rotate-12", delay: "-1s", flower: true },
@@ -10,12 +11,9 @@ const mehndiAccents = [
   { placement: "left-[29%] bottom-[5%] size-7 rotate-45", delay: "-6s", flower: false },
 ];
 
-export function EventHome({ reminders, profile }: {
-  reminders: ReactNode;
-  profile: ReactNode;
-}) {
+export function EventHome({ profile }: { profile: ReactNode }) {
   return (
-    <div className="relative isolate flex h-full w-full flex-col items-center justify-center">
+    <div className="relative isolate h-full w-full" style={guestCardStage}>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
         <div className="absolute -left-[9%] top-[7%] aspect-square w-[68%] max-w-80 -rotate-12 bg-[url('/illustrations/mehndi.svg')] bg-contain bg-no-repeat opacity-50" />
         <div className="absolute -right-[9%] bottom-[3%] aspect-square w-[62%] max-w-72 rotate-[168deg] bg-[url('/illustrations/mehndi.svg')] bg-contain bg-no-repeat opacity-50" />
@@ -49,7 +47,7 @@ export function EventHome({ reminders, profile }: {
       <WeddingHero tall title={<>Anston<br />&amp;<br />Gayathri</>}>
         <p className="mt-2 text-xs tracking-[0.2em] uppercase">30 November 2025</p>
       </WeddingHero>
-      {reminders && <div className="absolute inset-x-0 top-[calc(50%+25dvh)] text-center">{reminders}</div>}
+      <div />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ArrowRightIcon, Camera } from "lucide-react";
 import { CaptureStage, type CaptureDraft } from "@/components/capture-stage";
 import { EventHome } from "@/components/event-home";
@@ -13,14 +14,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { QUESTS, SELFIE } from "@/content/event";
-import { remindersSupported, resumeReminders, startReminders } from "@/lib/reminders";
+import { gsap, motionAllowed, useGSAP } from "@/lib/guest-motion";
 import { cn } from "@/lib/utils";
 import type { EveningState, GuestSession, Submission } from "@/lib/types";
+import "@/app/guest-transitions.css";
 
 const GUEST_KEY = "card-guest";
 const STAY_KEY = "card-stay-welcome";
-const NUDGE_SEEN = "card-nudge-seen";
-const INSTALL_SKIP = "card-install-skip";
+const TAB_ORDER: GuestTab[] = ["capture", "home", "gallery"];
 
 export function GuestApp() {
   const [booting, setBooting] = useState(true);
@@ -30,33 +31,76 @@ export function GuestApp() {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [savingName, setSavingName] = useState(false);
-  const [seenNudge, setSeenNudge] = useState<string | null>(null);
-  const [remindersOffer, setRemindersOffer] = useState(false);
-  const [install, setInstall] = useState<"safari" | "inapp" | "ready">("ready");
   const [atHome, setAtHome] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
   const [tab, setTab] = useState<GuestTab>("home");
 
   const [draft, setDraft] = useState<CaptureDraft | null>(null);
   const [posting, setPosting] = useState(false);
+  const [postedId, setPostedId] = useState<string | null>(null);
+  const [cameraPoster, setCameraPoster] = useState(false);
   const guestScroll = useRef<HTMLDivElement>(null);
   const galleryScroll = useRef(0);
+  const tabTransition = useRef<ViewTransition | null>(null);
+  const tabRequest = useRef(0);
 
   function changeTab(next: GuestTab) {
-    if (tab === "gallery") galleryScroll.current = guestScroll.current?.scrollTop ?? 0;
-    setTab(next);
+    const request = ++tabRequest.current;
+    tabTransition.current?.skipTransition();
+    if (next === tab) return;
+
+    function updateTab() {
+      if (request !== tabRequest.current) return;
+      if (tab === "gallery") {
+        galleryScroll.current = guestScroll.current?.scrollTop ?? 0;
+        setPostedId(null);
+      }
+      setCameraPoster(tab === "home" && next === "capture");
+      setTab(next);
+    }
+
+    if (typeof document.startViewTransition !== "function" || !window.matchMedia(motionAllowed).matches) {
+      updateTab();
+      return;
+    }
+
+    const root = document.documentElement;
+    root.dataset.guestTransition = tab !== "gallery" && next !== "gallery"
+      ? "card"
+      : TAB_ORDER.indexOf(next) > TAB_ORDER.indexOf(tab) ? "forward" : "back";
+
+    const transition = document.startViewTransition(() => flushSync(updateTab));
+    tabTransition.current = transition;
+    function finish() {
+      if (tabTransition.current !== transition) return;
+      tabTransition.current = null;
+      delete root.dataset.guestTransition;
+    }
+    void transition.ready.catch(() => undefined);
+    void transition.finished.then(finish, finish);
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (guestScroll.current) guestScroll.current.scrollTop = tab === "gallery" ? galleryScroll.current : 0;
   }, [tab]);
 
   const guestShell = useRef<HTMLElement>(null);
 
+  useGSAP(() => {
+    if (tabTransition.current || !window.matchMedia(motionAllowed).matches) return;
+    const media = guestShell.current?.querySelector("[data-guest-tab-panel]");
+    if (!media) return;
+    gsap.fromTo(
+      media,
+      { opacity: 0.65 },
+      { opacity: 1, duration: 0.22, ease: "power2.out" },
+    );
+  }, { scope: guestShell, dependencies: [tab], revertOnUpdate: true });
+
   useEffect(() => {
     const viewport = window.visualViewport;
     const shell = guestShell.current;
-    if (tab !== "capture" || !viewport || !shell) return;
+    if (tab === "gallery" || !viewport || !shell) return;
     function resize() {
       if (viewport && shell && viewport.scale === 1) {
         shell.style.setProperty("--capture-height", `${viewport.height}px`);
@@ -83,10 +127,6 @@ export function GuestApp() {
     let stop = false;
     queueMicrotask(() => {
       if (stop) return;
-      setSeenNudge(localStorage.getItem(NUDGE_SEEN));
-      setInstall(homeScreenAsk());
-      setRemindersOffer(remindersSupported() && Notification.permission === "default");
-      void resumeReminders();
       const raw = localStorage.getItem(GUEST_KEY);
       if (raw) {
         try {
@@ -141,12 +181,6 @@ export function GuestApp() {
     });
   }
 
-  function allowReminders() {
-    void startReminders().then(() => {
-      setRemindersOffer(remindersSupported() && Notification.permission === "default");
-    });
-  }
-
   async function claimName() {
     const trimmed = name.trim().replace(/\s+/g, " ");
     if (!trimmed) {
@@ -181,6 +215,8 @@ export function GuestApp() {
   }
 
   function logOut() {
+    tabRequest.current++;
+    tabTransition.current?.skipTransition();
     localStorage.removeItem(GUEST_KEY);
     sessionStorage.removeItem(STAY_KEY);
     setGuest(null);
@@ -189,6 +225,8 @@ export function GuestApp() {
     setCapturing(null);
     setLoggingIn(false);
     setTab("home");
+    setPostedId(null);
+    setCameraPoster(false);
     galleryScroll.current = 0;
     setDraft(null);
     setError(null);
@@ -244,52 +282,11 @@ export function GuestApp() {
     startTransition(() => setCapturing("selfie"));
   }
 
-  const nudge =
-    state?.nudgeAt && state.nudgeText && state.nudgeAt !== seenNudge ? state.nudgeText : null;
-
-  function dismissNudge() {
-    if (!state?.nudgeAt) return;
-    localStorage.setItem(NUDGE_SEEN, state.nudgeAt);
-    setSeenNudge(state.nudgeAt);
-  }
-
-  const reminders = remindersOffer ? (
-    <div className="mt-1">
-      <Button type="button" variant="link" className="h-10 px-2 text-inherit underline" onClick={allowReminders}>
-        Allow phone reminders
-      </Button>
-    </div>
-  ) : null;
-
-  const notice = nudge ? (
-    <div className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-primary px-4 py-3 text-sm text-primary-foreground" role="status">
-      <p>{nudge}</p>
-      <Button type="button" variant="secondary" size="sm" onClick={dismissNudge}>
-        Got it
-      </Button>
-    </div>
-  ) : null;
-
   if (booting) return <main className="min-h-dvh bg-background" />;
-
-  if (install !== "ready") {
-    return (
-      <main className="wedding-stripe flex min-h-dvh flex-col p-6">
-        <HomeScreen
-          inApp={install === "inapp"}
-          onSkip={() => {
-            sessionStorage.setItem(INSTALL_SKIP, "1");
-            setInstall("ready");
-          }}
-        />
-      </main>
-    );
-  }
 
   if (showSelfieCamera && guest) {
     return (
       <main className="flex h-dvh flex-col bg-black">
-        {notice}
         <CaptureStage
           guestId={guest.id}
           facing="user"
@@ -309,7 +306,6 @@ export function GuestApp() {
     if (loggingIn) {
       return (
         <main className="wedding-stripe flex min-h-dvh flex-col p-6">
-          {notice}
           <Card className="m-auto w-full max-w-sm rounded-sm border shadow-none ring-0">
             <CardHeader>
               <CardTitle>Already joined the party?</CardTitle>
@@ -354,7 +350,6 @@ export function GuestApp() {
 
     return (
       <main className="min-h-dvh bg-background">
-        {notice}
         <header className="wedding-stripe flex justify-center px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-5">
           <WeddingMonogram />
         </header>
@@ -422,7 +417,6 @@ export function GuestApp() {
   if (!state) {
     return (
       <main className="wedding-stripe flex min-h-dvh flex-col p-6">
-        {notice}
         <Card className="m-auto w-full max-w-sm rounded-sm border shadow-none ring-0">
           <CardHeader>
             <CardTitle>Aavarté</CardTitle>
@@ -439,70 +433,34 @@ export function GuestApp() {
 
   return (
     <main ref={guestShell} className={cn(
-      "relative mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden",
-      tab === "capture" ? "h-[var(--capture-height,100dvh)] bg-black" : "bg-background",
+      "relative mx-auto flex w-full max-w-md flex-col overflow-hidden bg-background",
+      tab === "gallery" ? "h-dvh" : "h-[var(--capture-height,100dvh)]",
     )}>
-      {tab === "home" && notice ? <div className="absolute inset-x-0 top-[env(safe-area-inset-top)] z-40">{notice}</div> : notice}
-      {tab === "capture" ? (
-        <CaptureStage
-          guestId={guest.id}
-          draft={draft}
-          onDraftChange={setDraft}
-          onSendingChange={setPosting}
-          doneIds={QUESTS.filter((quest) => mine.has(quest.id)).map((quest) => quest.id)}
-          onSaved={(submission) => {
-            showPostedSubmission(submission);
-            galleryScroll.current = 0;
-            changeTab("gallery");
-          }}
-        />
-      ) : (
-        <div ref={guestScroll} data-gallery-scroll={tab === "gallery" ? "" : undefined} className={cn("min-h-0 flex-1", tab === "gallery" && "overflow-y-auto")}>
-          {tab === "home" ? (
-            <EventHome reminders={reminders} profile={profile} />
-          ) : <GuestGallery submissions={state.submissions} profile={profile} />}
-        </div>
-      )}
+      <div data-guest-tab-panel className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        {tab === "capture" ? (
+          <CaptureStage
+            guestId={guest.id}
+            draft={draft}
+            cameraPoster={cameraPoster}
+            onDraftChange={setDraft}
+            onSendingChange={setPosting}
+            doneIds={QUESTS.filter((quest) => mine.has(quest.id)).map((quest) => quest.id)}
+            onSaved={(submission) => {
+              showPostedSubmission(submission);
+              setPostedId(submission.id);
+              galleryScroll.current = 0;
+              changeTab("gallery");
+            }}
+          />
+        ) : (
+          <div ref={guestScroll} data-gallery-scroll={tab === "gallery" ? "" : undefined} className={cn("min-h-0 flex-1", tab === "gallery" && "overflow-y-auto")}>
+            {tab === "home" ? (
+              <EventHome profile={profile} />
+            ) : <GuestGallery submissions={state.submissions} profile={profile} postedId={postedId} />}
+          </div>
+        )}
+      </div>
       <GuestNav tab={tab} onChange={changeTab} disabled={posting} />
     </main>
-  );
-}
-function homeScreenAsk(): "safari" | "inapp" | "ready" {
-  const agent = navigator.userAgent;
-  const iphone = /iPad|iPhone|iPod/.test(agent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const standalone =
-    window.matchMedia("(display-mode: standalone)").matches ||
-    ("standalone" in navigator && Boolean(navigator.standalone));
-  if (!iphone || standalone || sessionStorage.getItem(INSTALL_SKIP)) return "ready";
-  const inApp = /WhatsApp|Instagram|FBAN|FBAV|FB_IAB|Line\/|Snapchat|Twitter/i.test(agent);
-  return inApp ? "inapp" : "safari";
-}
-
-function HomeScreen({ inApp, onSkip }: { inApp: boolean; onSkip: () => void }) {
-  return (
-    <Card className="m-auto w-full max-w-sm rounded-sm border shadow-none ring-0">
-      <CardHeader>
-        <CardTitle>{inApp ? "Open it in Safari" : "Add it to your Home Screen"}</CardTitle>
-        <CardDescription>
-          {inApp
-            ? "Reminders can only reach the phone from the Home Screen, and that starts in Safari."
-            : "Reminders can reach your phone once this sits on the Home Screen."}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {inApp ? (
-          <p className="text-sm text-muted-foreground">Tap the menu, then Open in Safari. This page will show you the rest.</p>
-        ) : (
-          <ol className="flex list-decimal flex-col gap-2 pl-4 text-sm">
-            <li>Tap Share</li>
-            <li>Tap Add to Home Screen</li>
-            <li>Open it from the new icon</li>
-          </ol>
-        )}
-        <Button type="button" variant="outline" className="self-start" onClick={onSkip}>
-          Not now
-        </Button>
-      </CardContent>
-    </Card>
   );
 }

@@ -14,8 +14,6 @@ export type Submission = {
 
 export type EveningState = {
   photoSeconds: number;
-  nudgeText: string | null;
-  nudgeAt: string | null;
   submissions: Submission[];
 };
 

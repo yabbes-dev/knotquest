@@ -1,0 +1,62 @@
+@media (prefers-reduced-motion: no-preference) {
+  html[data-guest-transition] [data-guest-tab-panel] {
+    view-transition-name: guest-tab;
+  }
+
+  html[data-guest-transition="card"] :is(.wedding-hero--tall, [data-guest-camera-frame]) {
+    view-transition-name: guest-card;
+  }
+
+  html[data-guest-transition="forward"] {
+    --guest-tab-offset: 0.75rem;
+  }
+
+  html[data-guest-transition="back"] {
+    --guest-tab-offset: -0.75rem;
+  }
+
+  html[data-guest-transition]::view-transition {
+    pointer-events: none;
+  }
+
+  html[data-guest-transition]::view-transition-old(root) {
+    display: none;
+  }
+
+  html[data-guest-transition]::view-transition-new(root) {
+    animation: none;
+  }
+
+  html[data-guest-transition]::view-transition-group(guest-tab),
+  html[data-guest-transition]::view-transition-group(guest-card) {
+    animation-duration: 230ms;
+    animation-timing-function: ease-out;
+  }
+
+  html[data-guest-transition]::view-transition-old(guest-tab) {
+    animation: 230ms ease-out both guest-tab-exit;
+  }
+
+  html[data-guest-transition]::view-transition-new(guest-tab) {
+    animation: 230ms ease-out both guest-tab-enter;
+  }
+
+  html[data-guest-transition]::view-transition-image-pair(guest-card) {
+    overflow: hidden;
+    border-radius: 1.25rem;
+  }
+}
+
+@keyframes guest-tab-exit {
+  to {
+    opacity: 0;
+    translate: calc(-1 * var(--guest-tab-offset, 0px)) 0;
+  }
+}
+
+@keyframes guest-tab-enter {
+  from {
+    opacity: 0;
+    translate: var(--guest-tab-offset, 0px) 0;
+  }
+}

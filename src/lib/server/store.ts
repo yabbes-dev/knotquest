@@ -26,8 +26,6 @@ export type StoredSubmission = {
 
 type EveningRow = {
   photo_seconds: number | null;
-  nudge_text: string | null;
-  nudge_at: string | null;
 };
 
 type SubmissionRow = {
@@ -46,8 +44,6 @@ type Database = {
   guests: StoredGuest[];
   submissions: StoredSubmission[];
   photoSeconds: number;
-  nudgeText: string | null;
-  nudgeAt: string | null;
 };
 
 const PHOTO_EXT: Record<string, string> = {
@@ -122,7 +118,7 @@ export async function readEvening(): Promise<Database> {
   const db = supabase();
   const evening = await db
     .from("evening")
-    .select("photo_seconds, nudge_text, nudge_at")
+    .select("photo_seconds")
     .eq("id", 1)
     .maybeSingle();
   fail(evening.error);
@@ -138,8 +134,6 @@ export async function readEvening(): Promise<Database> {
     guests: (guests.data ?? []) as StoredGuest[],
     submissions: ((submissions.data ?? []) as SubmissionRow[]).map(toSubmission),
     photoSeconds: photoSeconds(row?.photo_seconds) ?? PHOTO_DWELL.fallback,
-    nudgeText: row?.nudge_text?.trim() || null,
-    nudgeAt: row?.nudge_at ?? null,
   };
 }
 
@@ -171,36 +165,6 @@ export async function renameGuest(id: string, name: string): Promise<StoredGuest
 
 export async function setPhotoSeconds(seconds: number) {
   const { error } = await supabase().from("evening").update({ photo_seconds: seconds }).eq("id", 1);
-  fail(error);
-}
-
-export async function setNudge(text: string) {
-  const { error } = await supabase()
-    .from("evening")
-    .update({ nudge_text: text, nudge_at: new Date().toISOString() })
-    .eq("id", 1);
-  fail(error);
-}
-
-export type StoredPushSubscription = { endpoint: string; p256dh: string; auth: string };
-
-export async function savePushSubscription(input: StoredPushSubscription) {
-  const { error } = await supabase().from("push_subscriptions").upsert({
-    endpoint: input.endpoint,
-    p256dh: input.p256dh,
-    auth: input.auth,
-  });
-  fail(error);
-}
-
-export async function listPushSubscriptions(): Promise<StoredPushSubscription[]> {
-  const { data, error } = await supabase().from("push_subscriptions").select("endpoint, p256dh, auth");
-  fail(error);
-  return (data ?? []) as StoredPushSubscription[];
-}
-
-export async function deletePushSubscription(endpoint: string) {
-  const { error } = await supabase().from("push_subscriptions").delete().eq("endpoint", endpoint);
   fail(error);
 }
 

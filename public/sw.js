@@ -1,22 +1,17 @@
-self.addEventListener("push", (event) => {
-  const data = event.data ? event.data.json() : {};
-  event.waitUntil(
-    self.registration.showNotification(data.title || "The wedding", {
-      body: data.body || "Take another photo when you can.",
-      tag: "knotquest-nudge",
-      renotify: true,
-      data: { url: "/" },
-    }),
-  );
+// Replace the old notification worker and retire existing subscriptions.
+self.addEventListener("install", (event) => {
+  event.waitUntil(self.skipWaiting());
 });
 
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
-      const open = windows.find((window) => "focus" in window);
-      if (open) return open.focus();
-      return self.clients.openWindow("/");
-    }),
-  );
+self.addEventListener("activate", (event) => {
+  event.waitUntil((async () => {
+    try {
+      const subscription = await self.registration.pushManager?.getSubscription();
+      await subscription?.unsubscribe();
+      const notifications = await self.registration.getNotifications();
+      notifications.forEach((notification) => notification.close());
+    } finally {
+      await self.registration.unregister();
+    }
+  })());
 });

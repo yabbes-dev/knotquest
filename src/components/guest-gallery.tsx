@@ -1,58 +1,56 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Images, X } from "lucide-react";
-import localFont from "next/font/local";
+import { captionFont } from "@/lib/caption-font";
+import { gsap, motionAllowed, useGSAP } from "@/lib/guest-motion";
 import { SELFIE } from "@/content/event";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { Submission } from "@/lib/types";
-
-const captionFont = localFont({
-  src: "../../public/fonts/JustMeAgainDownHere-Regular.ttf",
-  weight: "400",
-  display: "swap",
-  preload: false,
-});
 
 function GalleryPrint({ id, index, children }: { id: string; index: number; children: ReactNode }) {
   const print = useRef<HTMLLIElement>(null);
   const tilt = 2 + [...id].reduce((sum, character) => sum + character.charCodeAt(0), 0) % 4;
 
-  useLayoutEffect(() => {
+  useGSAP(() => {
     const element = print.current;
     if (!element || !("IntersectionObserver" in window)) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const root = element.closest("[data-gallery-scroll]");
     if (!root) return;
 
-    const revealThreshold = 0.08;
-
-    function reveal() {
-      if (!element || element.style.opacity !== "0") return;
-      element.style.removeProperty("opacity");
-      element.style.removeProperty("pointer-events");
-      element.animate(
-        [{ opacity: 0, translate: "0 1.5rem" }, { opacity: 1, translate: "0 0" }],
-        { duration: 460, easing: "cubic-bezier(0.2, 0.75, 0.3, 1)" },
+    const media = gsap.matchMedia();
+    media.add(motionAllowed, () => {
+      const revealThreshold = 0.08;
+      const entrance = gsap.fromTo(
+        element,
+        { opacity: 0, y: 22, rotation: index % 2 === 1 ? -2 : 2 },
+        { opacity: 1, y: 0, rotation: 0, duration: 0.44, ease: "power3.out", paused: true, immediateRender: false },
       );
-      observer.disconnect();
-    }
 
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting && entry.intersectionRatio >= revealThreshold) reveal();
-    }, { root, threshold: revealThreshold });
+      const reveal = () => {
+        observer.disconnect();
+        element.removeEventListener("focusin", reveal);
+        element.style.removeProperty("pointer-events");
+        entrance.play(0);
+      };
 
-    element.style.opacity = "0";
-    element.style.pointerEvents = "none";
-    element.addEventListener("focusin", reveal);
-    observer.observe(element);
-    return () => {
-      observer.disconnect();
-      element.removeEventListener("focusin", reveal);
-      element.style.removeProperty("opacity");
-      element.style.removeProperty("pointer-events");
-    };
-  }, []);
+      const observer = new IntersectionObserver(([entry]) => {
+        if (entry.isIntersecting && entry.intersectionRatio >= revealThreshold) reveal();
+      }, { root, threshold: revealThreshold });
+
+      element.style.opacity = "0";
+      element.style.pointerEvents = "none";
+      element.addEventListener("focusin", reveal);
+      observer.observe(element);
+      return () => {
+        observer.disconnect();
+        element.removeEventListener("focusin", reveal);
+        element.style.removeProperty("opacity");
+        element.style.removeProperty("pointer-events");
+      };
+    });
+    return () => media.revert();
+  });
 
   const right = index % 2 === 1;
   return (
@@ -74,7 +72,7 @@ function GalleryPrint({ id, index, children }: { id: string; index: number; chil
   );
 }
 
-export function GuestGallery({ submissions, profile }: { submissions: Submission[]; profile: ReactNode }) {
+export function GuestGallery({ submissions, profile, postedId }: { submissions: Submission[]; profile: ReactNode; postedId: string | null }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const viewer = useRef<HTMLDialogElement>(null);
   const selfies = new Map(
@@ -82,7 +80,7 @@ export function GuestGallery({ submissions, profile }: { submissions: Submission
   );
   const posts = submissions
     .filter((item) => !item.hidden && item.questId !== SELFIE.id)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    .sort((a, b) => Number(b.id === postedId) - Number(a.id === postedId) || b.createdAt.localeCompare(a.createdAt));
   const selected = posts.find((post) => post.id === selectedId);
 
   useEffect(() => {

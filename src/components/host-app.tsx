@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NUDGES, SELFIE } from "@/content/event";
+import { SELFIE } from "@/content/event";
 import { PHOTO_DWELL } from "@/lib/dwell";
 import type { EveningState } from "@/lib/types";
 
@@ -15,8 +15,6 @@ export function HostApp() {
   const [error, setError] = useState<string | null>(null);
   const [state, setState] = useState<EveningState | null>(null);
   const [busy, setBusy] = useState(false);
-  const [sending, setSending] = useState<string | null>(null);
-  const [sentNote, setSentNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const response = await fetch("/api/state", { cache: "no-store" });
@@ -88,27 +86,6 @@ export function HostApp() {
       return;
     }
     await load();
-  }
-
-  async function sendNudge(id: string) {
-    setSending(id);
-    setError(null);
-    setSentNote(null);
-    try {
-      const response = await fetch("/api/nudge", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id }),
-      });
-      if (!response.ok) {
-        setError("That reminder didn't send.");
-        return;
-      }
-      setSentNote("Sent. Open cards show it, and phones that allowed notifications get it there too.");
-      await load();
-    } finally {
-      setSending(null);
-    }
   }
 
   async function remove(id: string) {
@@ -197,20 +174,6 @@ export function HostApp() {
             <Button type="button" variant="outline" disabled={!state || seconds >= PHOTO_DWELL.max} onClick={() => void setDwell(seconds + 1)}>
               Longer
             </Button>
-          </CardContent>
-        </Card>
-        <Card className="gap-3 rounded-none border-0 border-t bg-transparent py-4 shadow-none ring-0">
-          <CardHeader className="px-0">
-            <CardTitle className="text-2xl">Reminders</CardTitle>
-            <CardDescription>iPhones only get the panel alert after the page is added to the Home Screen.</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2 px-0">
-            {NUDGES.map((item) => (
-              <Button key={item.id} type="button" variant="secondary" className="h-auto min-h-11 justify-start whitespace-normal py-2 text-left" disabled={sending !== null} onClick={() => void sendNudge(item.id)}>
-                {sending === item.id ? "Sending" : item.text}
-              </Button>
-            ))}
-            {sentNote ? <p className="text-sm text-muted-foreground">{sentNote}</p> : null}
           </CardContent>
         </Card>
         {error ? <p className="text-sm text-destructive">{error}</p> : null}

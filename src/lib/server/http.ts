@@ -31,8 +31,6 @@ export async function eveningState(): Promise<EveningState> {
   const db = await readEvening();
   return {
     photoSeconds: db.photoSeconds,
-    nudgeText: db.nudgeText,
-    nudgeAt: db.nudgeAt,
     submissions: db.submissions
       .slice()
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))

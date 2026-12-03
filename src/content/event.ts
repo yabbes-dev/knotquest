@@ -31,17 +31,6 @@ export const QUEST_ART: Record<string, string> = {
   custom: "/illustrations/pencil.svg",
 };
 
-export const NUDGES = [
-  { id: "dinner", text: "It's dinner time. Take a photo to complete your card." },
-  { id: "party", text: "The party has started. Take a photo if you still have one left." },
-  { id: "reminder", text: "Your card is still open. Take another photo when you have a moment." },
-  { id: "last", text: "Last call for photos. The wall would love one more." },
-] as const;
-
-export function nudgeById(id: string) {
-  return NUDGES.find((item) => item.id === id) ?? null;
-}
-
 export function questById(id: string): Quest | null {
   if (id === SELFIE.id) return SELFIE;
   return QUESTS.find((quest) => quest.id === id) ?? null;
