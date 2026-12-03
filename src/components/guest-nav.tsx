@@ -13,8 +13,8 @@ const ITEMS: { id: GuestTab; label: string; icon: typeof House }[] = [
 
 export function GuestNav({ tab, onChange, disabled }: { tab: GuestTab; onChange: (tab: GuestTab) => void; disabled?: boolean }) {
   return (
-    <nav aria-label="Guest navigation" className="fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)]">
-      <div className="mx-auto grid h-[4.5rem] max-w-lg grid-cols-3">
+    <nav aria-label="Guest navigation" className="z-30 w-full shrink-0 border-t bg-card pb-[env(safe-area-inset-bottom)]">
+      <div className={cn("grid h-[4.5rem] grid-cols-3", tab === "home" && "[@media(max-height:460px)]:h-14")}>
         {ITEMS.map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;

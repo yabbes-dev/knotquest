@@ -1035,6 +1035,26 @@ body {
   background: #454e39 url("/illustrations/wedding-pavilion.jpg") center 48% / cover no-repeat;
 }
 
+.wedding-hero--tall {
+  flex: 1 1 0;
+  min-height: 0;
+  padding-block: clamp(0.5rem, 3dvh, 2rem) clamp(1.25rem, 5dvh, 3rem);
+}
+
+.wedding-hero--tall::after {
+  content: none;
+}
+
+.wedding-hero--tall .wedding-hero__title {
+  font-size: min(clamp(3rem, 10vw, 5.5rem), 11dvh);
+}
+
+@media (max-height: 460px) {
+  .wedding-hero--tall .wedding-hero__title {
+    font-size: 8dvh;
+  }
+}
+
 .wedding-hero::before {
   position: absolute;
   inset: 0;
@@ -1072,9 +1092,4 @@ body {
 
 .wedding-film-action:hover {
   background: #30392a;
-}
-
-.wedding-print {
-  padding: 0.35rem;
-  border: 1px solid var(--border);
 }

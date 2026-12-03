@@ -1,12 +1,80 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Images, X } from "lucide-react";
+import localFont from "next/font/local";
 import { SELFIE } from "@/content/event";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { Submission } from "@/lib/types";
 
-export function GuestGallery({ submissions }: { submissions: Submission[] }) {
+const captionFont = localFont({
+  src: "../../public/fonts/JustMeAgainDownHere-Regular.ttf",
+  weight: "400",
+  display: "swap",
+  preload: false,
+});
+
+function GalleryPrint({ id, index, children }: { id: string; index: number; children: ReactNode }) {
+  const print = useRef<HTMLLIElement>(null);
+  const tilt = 2 + [...id].reduce((sum, character) => sum + character.charCodeAt(0), 0) % 4;
+
+  useLayoutEffect(() => {
+    const element = print.current;
+    if (!element || !("IntersectionObserver" in window)) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const root = element.closest("[data-gallery-scroll]");
+    if (!root) return;
+
+    const revealThreshold = 0.08;
+
+    function reveal() {
+      if (!element || element.style.opacity !== "0") return;
+      element.style.removeProperty("opacity");
+      element.style.removeProperty("pointer-events");
+      element.animate(
+        [{ opacity: 0, translate: "0 1.5rem" }, { opacity: 1, translate: "0 0" }],
+        { duration: 460, easing: "cubic-bezier(0.2, 0.75, 0.3, 1)" },
+      );
+      observer.disconnect();
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && entry.intersectionRatio >= revealThreshold) reveal();
+    }, { root, threshold: revealThreshold });
+
+    element.style.opacity = "0";
+    element.style.pointerEvents = "none";
+    element.addEventListener("focusin", reveal);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      element.removeEventListener("focusin", reveal);
+      element.style.removeProperty("opacity");
+      element.style.removeProperty("pointer-events");
+    };
+  }, []);
+
+  const right = index % 2 === 1;
+  return (
+    <li
+      ref={print}
+      className="relative focus-within:z-10"
+      style={{
+        alignSelf: right ? "flex-end" : "flex-start",
+        width: "88%",
+        marginTop: index === 0 ? 0 : "-0.85rem",
+        padding: "0.85rem 0.85rem 1.1rem",
+        background: "#fffefa",
+        boxShadow: "0 1px 3px rgb(48 57 42 / 15%), 0 8px 18px rgb(48 57 42 / 16%)",
+        rotate: `${right ? tilt : -tilt}deg`,
+      }}
+    >
+      {children}
+    </li>
+  );
+}
+
+export function GuestGallery({ submissions, profile }: { submissions: Submission[]; profile: ReactNode }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const viewer = useRef<HTMLDialogElement>(null);
   const selfies = new Map(
@@ -24,36 +92,41 @@ export function GuestGallery({ submissions }: { submissions: Submission[] }) {
   }, [selected]);
 
   return (
-    <section className="mx-auto w-full max-w-lg">
-      <h1 className="px-5 pt-8 pb-6 text-center font-script text-6xl text-primary">Gallery</h1>
+    <section className="w-full">
+      <div className="flex items-center justify-between gap-4 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-6">
+        <h1 className="font-script text-6xl text-primary">Gallery</h1>
+        {profile}
+      </div>
       {posts.length === 0 ? (
         <div className="grid justify-items-center gap-3 px-5 py-16 text-center text-muted-foreground">
           <Images aria-hidden="true" className="size-8 text-primary" />
           <p>Shared photos and clips will appear here.</p>
         </div>
       ) : (
-        <ul className="divide-y divide-border">
-          {posts.map((post) => {
+        <ul className="flex flex-col px-6 pt-4 pb-10">
+          {posts.map((post, index) => {
             const selfie = selfies.get(post.guestId);
             return (
-              <li key={post.id} className="px-4 pb-5 sm:px-7">
-                <div className="flex items-center gap-3 py-3">
-                  <Avatar>
-                    {selfie ? <AvatarImage src={selfie} alt="" /> : null}
-                    <AvatarFallback>{post.guestName.slice(0, 1)}</AvatarFallback>
-                  </Avatar>
-                  <p className="text-sm font-semibold">{post.guestName}</p>
+              <GalleryPrint key={post.id} id={post.id} index={index}>
+                <div className="relative overflow-hidden">
+                  {post.kind === "video" ? (
+                    <video className="block aspect-[4/5] w-full bg-black object-contain" src={post.url} controls playsInline preload="none" aria-label={post.prompt || `Video by ${post.guestName}`} />
+                  ) : (
+                    <button type="button" className="block w-full bg-card" onClick={() => setSelectedId(post.id)} aria-label={`Open photo by ${post.guestName}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img className="block aspect-[4/5] w-full object-cover" src={post.url} alt={post.prompt || `Photo by ${post.guestName}`} loading="lazy" decoding="async" />
+                    </button>
+                  )}
+                  <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-2 bg-gradient-to-b from-black/80 via-black/55 to-transparent px-3 pt-3 pb-6 text-white">
+                    <Avatar className="shrink-0 ring-1 ring-white/70">
+                      {selfie ? <AvatarImage src={selfie} alt="" /> : null}
+                      <AvatarFallback>{post.guestName.slice(0, 1)}</AvatarFallback>
+                    </Avatar>
+                    <p className="text-sm font-semibold break-words">{post.guestName}</p>
+                  </div>
                 </div>
-                {post.kind === "video" ? (
-                  <video className="block max-h-[68dvh] w-full bg-black object-contain" src={post.url} controls playsInline preload="none" aria-label={post.prompt || `Video by ${post.guestName}`} />
-                ) : (
-                  <button type="button" className="wedding-print block w-full bg-card" onClick={() => setSelectedId(post.id)} aria-label={`Open photo by ${post.guestName}`}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img className="block aspect-[4/5] w-full object-cover" src={post.url} alt={post.prompt || `Photo by ${post.guestName}`} loading="lazy" decoding="async" />
-                  </button>
-                )}
-                {post.prompt ? <p className="pt-3 font-heading text-xl leading-tight break-words">{post.prompt}</p> : null}
-              </li>
+                <p className="grid min-h-13 place-items-center px-2 pt-2.5 text-center text-[1.65rem] leading-none text-primary wrap-anywhere" style={captionFont.style}>{post.prompt}</p>
+              </GalleryPrint>
             );
           })}
         </ul>

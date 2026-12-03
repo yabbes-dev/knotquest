@@ -254,8 +254,8 @@ export function GuestApp() {
   }
 
   const reminders = remindersOffer ? (
-    <div className="mx-auto w-full max-w-sm bg-background px-6 pt-4">
-      <Button type="button" variant="link" className="h-auto px-0" onClick={allowReminders}>
+    <div className="mt-1">
+      <Button type="button" variant="link" className="h-10 px-2 text-inherit underline" onClick={allowReminders}>
         Allow phone reminders
       </Button>
     </div>
@@ -361,7 +361,7 @@ export function GuestApp() {
         <WeddingHero title="Today we choose each other forever" />
         <div className="mx-auto w-full max-w-sm px-6 pt-5 pb-10">
           <header className="mb-7 text-center">
-            <h2 className="font-heading text-4xl font-medium leading-none">Dheeraj &amp; Sandra</h2>
+            <h2 className="font-heading text-4xl font-medium leading-none">Anston &amp; Gayathri</h2>
             <p className="mt-3 text-xs tracking-[0.18em] uppercase">30 November 2025</p>
           </header>
           <form className="flex flex-col gap-5" onSubmit={(event) => void saveName(event)}>
@@ -433,26 +433,16 @@ export function GuestApp() {
     );
   }
 
+  const profile = (
+    <GuestProfile name={guest.name} selfieUrl={selfie?.url} onLogout={() => { if (!posting) logOut(); }} />
+  );
+
   return (
     <main ref={guestShell} className={cn(
-      "flex h-dvh flex-col overflow-hidden pb-[calc(4.5rem+env(safe-area-inset-bottom))]",
+      "relative mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden",
       tab === "capture" ? "h-[var(--capture-height,100dvh)] bg-black" : "bg-background",
     )}>
-      {notice}
-      <header className={cn(
-        "z-20 w-full px-5 pt-[env(safe-area-inset-top)]",
-        tab === "capture" ? "pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/60 to-transparent text-white" : "wedding-stripe border-b border-border",
-      )}>
-        <div className="mx-auto flex h-16 max-w-lg items-center justify-between">
-          <div className="flex items-center gap-3">
-            {tab === "capture" ? null : <WeddingMonogram />}
-            <span className="font-heading text-2xl tracking-wide">Aavarté</span>
-          </div>
-          <div className="pointer-events-auto">
-            <GuestProfile name={guest.name} selfieUrl={selfie?.url} onLogout={() => { if (!posting) logOut(); }} />
-          </div>
-        </div>
-      </header>
+      {tab === "home" && notice ? <div className="absolute inset-x-0 top-[env(safe-area-inset-top)] z-40">{notice}</div> : notice}
       {tab === "capture" ? (
         <CaptureStage
           guestId={guest.id}
@@ -467,10 +457,10 @@ export function GuestApp() {
           }}
         />
       ) : (
-        <div ref={guestScroll} className="min-h-0 flex-1 overflow-y-auto">
+        <div ref={guestScroll} data-gallery-scroll={tab === "gallery" ? "" : undefined} className={cn("min-h-0 flex-1", tab === "gallery" && "overflow-y-auto")}>
           {tab === "home" ? (
-            <EventHome submissions={state.submissions} onCapture={() => changeTab("capture")} onGallery={() => changeTab("gallery")} reminders={reminders} />
-          ) : <GuestGallery submissions={state.submissions} />}
+            <EventHome onCapture={() => changeTab("capture")} onGallery={() => changeTab("gallery")} reminders={reminders} profile={profile} />
+          ) : <GuestGallery submissions={state.submissions} profile={profile} />}
         </div>
       )}
       <GuestNav tab={tab} onChange={changeTab} disabled={posting} />

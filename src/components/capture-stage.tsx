@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Send, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Send, SwitchCamera, X } from "lucide-react";
 import { QUEST_ART, QUESTS, type Quest } from "@/content/event";
 import type { Submission } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,14 @@ const LENSES: Quest[] = [
   ...QUESTS.filter((quest) => quest.custom),
   ...QUESTS.filter((quest) => !quest.custom),
 ];
+
+const LENS_WIDTH = 72;
+const CENTER_START = LENSES.length * 3;
+const LOOPED_LENSES = Array.from({ length: 7 }, () => LENSES).flat();
+
+function lensIndex(position: number) {
+  return ((position % LENSES.length) + LENSES.length) % LENSES.length;
+}
 
 export type CaptureDraft = { blob: Blob; kind: "photo" | "video"; lens: number; caption: string };
 
@@ -43,6 +51,8 @@ export function CaptureStage({
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const requestedFacing = useRef<"user" | "environment">(facing);
+  const switchingCamera = useRef(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const limitRef = useRef<number | null>(null);
   const holdTimer = useRef<number | null>(null);
@@ -51,11 +61,13 @@ export function CaptureStage({
   const modeRef = useRef<"idle" | "recording">("idle");
   const stageRef = useRef<Stage>("starting");
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const selectedLensRef = useRef(draft?.lens ?? 0);
+  const recenterTimer = useRef<number | null>(null);
   const swipeRef = useRef<{ x: number; y: number } | null>(null);
 
   const [stage, setStage] = useState<Stage>(draft ? "review" : "starting");
-  const [selected, setSelected] = useState(draft?.lens ?? 0);
+  const [position, setPosition] = useState(CENTER_START + (draft?.lens ?? 0));
+  const selected = lensIndex(position);
   const [error, setError] = useState<string | null>(null);
   const [previewBlob, setPreviewBlob] = useState<Blob | null>(draft?.blob ?? null);
   const [reviewUrl, setReviewUrl] = useState<string | null>(null);
@@ -63,6 +75,8 @@ export function CaptureStage({
   const [caption, setCaption] = useState(draft?.caption ?? "");
   const [progress, setProgress] = useState(0);
   const [attempt, setAttempt] = useState(0);
+  const [canFlipCamera, setCanFlipCamera] = useState(false);
+  const [activeFacing, setActiveFacing] = useState(facing);
 
   const quest = only ?? LENSES[selected] ?? LENSES[0];
   const reviewing = stage === "review" || stage === "sending";
@@ -70,6 +84,15 @@ export function CaptureStage({
   useEffect(() => {
     stageRef.current = stage;
   }, [stage]);
+
+  useLayoutEffect(() => {
+    const strip = scrollerRef.current;
+    if (reviewing || !strip) return;
+    strip.scrollLeft = (CENTER_START + selectedLensRef.current) * LENS_WIDTH;
+    return () => {
+      if (recenterTimer.current !== null) window.clearTimeout(recenterTimer.current);
+    };
+  }, [reviewing]);
 
   function stopStream() {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -98,13 +121,31 @@ export function CaptureStage({
         setError("Open this in Safari or Chrome. The camera doesn't work inside WhatsApp or Instagram.");
         return;
       }
+      const target = requestedFacing.current;
+      const isSwitch = switchingCamera.current;
+      async function requestStream(facingMode: ConstrainDOMString) {
+        const video = { facingMode, width: { ideal: 1920 }, height: { ideal: 1080 } };
+        if (photoOnly) return navigator.mediaDevices.getUserMedia({ audio: false, video });
+        return navigator.mediaDevices.getUserMedia({ audio: true, video }).catch((error: unknown) => {
+          if (cancelled) throw error;
+          return navigator.mediaDevices.getUserMedia({ audio: false, video });
+        });
+      }
+
       try {
-        const video = { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 } };
-        const stream = photoOnly
-          ? await navigator.mediaDevices.getUserMedia({ audio: false, video })
-          : await navigator.mediaDevices.getUserMedia({ audio: true, video }).catch(() =>
-              navigator.mediaDevices.getUserMedia({ audio: false, video }),
-            );
+        let cameraFacing = target;
+        let switchFailed = false;
+        let stream: MediaStream;
+        try {
+          stream = await requestStream(isSwitch ? { exact: target } : { ideal: target });
+        } catch (error) {
+          if (!isSwitch || cancelled) throw error;
+          cameraFacing = target === "user" ? "environment" : "user";
+          requestedFacing.current = cameraFacing;
+          switchingCamera.current = false;
+          switchFailed = true;
+          stream = await requestStream({ ideal: cameraFacing });
+        }
         if (cancelled) {
           stream.getTracks().forEach((track) => track.stop());
           return;
@@ -116,10 +157,19 @@ export function CaptureStage({
           element.srcObject = stream;
           await element.play();
         }
-        setError(null);
+        const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+        if (cancelled) return;
+        const actualFacing = stream.getVideoTracks()[0]?.getSettings().facingMode;
+        if (actualFacing === "user" || actualFacing === "environment") cameraFacing = actualFacing;
+        requestedFacing.current = cameraFacing;
+        switchingCamera.current = false;
+        setActiveFacing(cameraFacing);
+        setCanFlipCamera(devices.filter((device) => device.kind === "videoinput").length > 1);
+        setError(switchFailed ? "Couldn't switch cameras. The previous camera is back on." : null);
         setStage("live");
       } catch {
         if (!cancelled) {
+          stopStream();
           setError("Allow the camera, then try again. If you're in WhatsApp or Instagram, open the link in Safari or Chrome.");
         }
       }
@@ -129,7 +179,19 @@ export function CaptureStage({
     return () => {
       cancelled = true;
     };
-  }, [stage, attempt, facing, photoOnly]);
+  }, [stage, attempt, photoOnly]);
+
+  function flipCamera() {
+    if (stageRef.current !== "live") return;
+    stageRef.current = "starting";
+    clearHold();
+    held.current = false;
+    requestedFacing.current = activeFacing === "user" ? "environment" : "user";
+    switchingCamera.current = true;
+    stopStream();
+    setError(null);
+    setStage("starting");
+  }
 
   useEffect(() => {
     if (!previewBlob) return;
@@ -326,27 +388,30 @@ export function CaptureStage({
   }
 
   function choose(next: number) {
-    const index = Math.max(0, Math.min(LENSES.length - 1, next));
-    setSelected(index);
-    itemRefs.current[index]?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", inline: "center", block: "nearest" });
+    const strip = scrollerRef.current;
+    if (!strip) return;
+    strip.scrollTo({
+      left: next * LENS_WIDTH,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
   }
 
   function onStripScroll() {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
-    const mid = scroller.getBoundingClientRect().left + scroller.clientWidth / 2;
-    let best = 0;
-    let bestDist = Number.POSITIVE_INFINITY;
-    itemRefs.current.forEach((node, index) => {
-      if (!node) return;
-      const box = node.getBoundingClientRect();
-      const dist = Math.abs(box.left + box.width / 2 - mid);
-      if (dist < bestDist) {
-        best = index;
-        bestDist = dist;
+    const strip = scrollerRef.current;
+    if (!strip) return;
+    const nearest = Math.round(strip.scrollLeft / LENS_WIDTH);
+    selectedLensRef.current = lensIndex(nearest);
+    setPosition(nearest);
+
+    if (recenterTimer.current !== null) window.clearTimeout(recenterTimer.current);
+    recenterTimer.current = window.setTimeout(() => {
+      recenterTimer.current = null;
+      const centered = CENTER_START + selectedLensRef.current;
+      if (nearest !== centered) {
+        strip.scrollLeft = centered * LENS_WIDTH;
+        setPosition(centered);
       }
-    });
-    setSelected((current) => (current === best ? current : best));
+    }, 180);
   }
 
   const photoReview = reviewing && mediaKind === "photo" && reviewUrl;
@@ -411,21 +476,30 @@ export function CaptureStage({
             <div
               ref={scrollerRef}
               onScroll={onStripScroll}
-              className="flex snap-x snap-mandatory items-center overflow-x-auto scroll-px-6 [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                event.preventDefault();
+                choose(position + (event.key === "ArrowRight" ? 1 : -1));
+              }}
+              role="group"
+              aria-label="Capture filters"
+              tabIndex={0}
+              className="flex snap-x snap-mandatory items-center overflow-x-auto [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
-              <div className="w-[calc(50%-36px)] shrink-0" />
-              {LENSES.map((lens, index) => {
-                const active = index === selected;
+              <div className="w-[max(0px,calc(50%-36px))] shrink-0" />
+              {LOOPED_LENSES.map((lens, index) => {
+                const active = index === position;
+                const offset = index - position;
+                const accessible = offset >= -Math.floor((LENSES.length - 1) / 2) && offset <= Math.floor(LENSES.length / 2);
                 return (
                   <button
-                    key={lens.id}
-                    ref={(node) => {
-                      itemRefs.current[index] = node;
-                    }}
+                    key={index}
                     type="button"
                     className="relative flex size-[72px] shrink-0 snap-center items-center justify-center"
                     aria-label={lens.custom ? "Your own caption" : lens.prompt}
                     aria-current={active ? "true" : undefined}
+                    aria-hidden={!accessible || undefined}
+                    tabIndex={-1}
                     onClick={() => choose(index)}
                   >
                     <span
@@ -445,7 +519,7 @@ export function CaptureStage({
                   </button>
                 );
               })}
-              <div className="w-[calc(50%-36px)] shrink-0" />
+              <div className="w-[max(0px,calc(50%-36px))] shrink-0" />
             </div>
             )}
           </>
@@ -507,7 +581,16 @@ export function CaptureStage({
               reviewing ? "scale-100 opacity-100" : "scale-75 opacity-0",
             )} />
           </button>
-          <span />
+          {stage === "live" && canFlipCamera ? (
+            <button
+              type="button"
+              className="grid size-11 place-items-center justify-self-end rounded-full bg-white/15 text-white"
+              aria-label={activeFacing === "user" ? "Switch to rear camera" : "Switch to front camera"}
+              onClick={flipCamera}
+            >
+              <SwitchCamera className="size-5" aria-hidden="true" />
+            </button>
+          ) : <span />}
         </div>
         </div>
       </div>
@@ -524,7 +607,7 @@ export function CaptureStage({
           const dx = event.clientX - start.x;
           const dy = event.clientY - start.y;
           if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
-          choose(dx < 0 ? selected + 1 : selected - 1);
+          choose(position + (dx < 0 ? 1 : -1));
         }}
       />
     </div>
