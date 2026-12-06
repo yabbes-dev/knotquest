@@ -1,10 +1,12 @@
 import type { CSSProperties } from "react";
 
+export const guestHeaderSpace = "max(5.5rem, calc(env(safe-area-inset-top) + 4rem))";
+
 export const guestCardStage: CSSProperties = {
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr)",
   gridTemplateRows: "minmax(0, 1fr) minmax(5.5rem, auto)",
-  paddingTop: "max(5.5rem, calc(env(safe-area-inset-top) + 4rem))",
+  paddingTop: guestHeaderSpace,
 };
 
 export const guestCardViewport: CSSProperties = {

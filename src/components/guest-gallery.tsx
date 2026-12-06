@@ -73,7 +73,7 @@ function GalleryPrint({ id, index, children }: { id: string; index: number; chil
   );
 }
 
-export function GuestGallery({ submissions, profile, postedId }: { submissions: Submission[]; profile: ReactNode; postedId: string | null }) {
+export function GuestGallery({ submissions, postedId }: { submissions: Submission[]; postedId: string | null }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const viewer = useRef<HTMLDialogElement>(null);
   const selfies = new Map(
@@ -91,11 +91,7 @@ export function GuestGallery({ submissions, profile, postedId }: { submissions: 
   }, [selected]);
 
   return (
-    <section className="w-full">
-      <div className="flex items-center justify-between gap-4 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-6">
-        <h1 className="font-script text-6xl text-primary">Gallery</h1>
-        {profile}
-      </div>
+    <section aria-label="Gallery" className="w-full">
       {posts.length === 0 ? (
         <div className="grid justify-items-center gap-3 px-5 py-16 text-center text-muted-foreground">
           <Images aria-hidden="true" className="size-8 text-primary" />

@@ -3,7 +3,7 @@
     view-transition-name: guest-tab;
   }
 
-  html[data-guest-transition="card"] :is(.wedding-hero--tall, [data-guest-camera-frame]) {
+  html[data-guest-transition="card"] :is([data-guest-home-frame], [data-guest-camera-frame]) {
     view-transition-name: guest-card;
   }
 

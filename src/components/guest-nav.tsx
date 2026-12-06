@@ -1,42 +1,49 @@
 "use client";
 
-import { Camera, House, Images } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { guestHeaderSpace } from "@/lib/guest-card-layout";
 import { cn } from "@/lib/utils";
 
 export type GuestTab = "home" | "capture" | "gallery";
 
-const ITEMS: { id: GuestTab; label: string; icon: typeof House }[] = [
-  { id: "capture", label: "Capture", icon: Camera },
-  { id: "home", label: "Home", icon: House },
-  { id: "gallery", label: "Gallery", icon: Images },
-];
+const views = [
+  { id: "capture", label: "Camera" },
+  { id: "gallery", label: "Gallery" },
+] as const;
 
-export function GuestNav({ tab, onChange, disabled }: { tab: GuestTab; onChange: (tab: GuestTab) => void; disabled?: boolean }) {
+export function GuestNav({ tab, onChange, disabled }: { tab: Exclude<GuestTab, "home">; onChange: (tab: GuestTab) => void; disabled?: boolean }) {
   return (
-    <nav aria-label="Guest navigation" className="z-30 w-full shrink-0 border-t bg-card pb-[env(safe-area-inset-bottom)]">
-      <div className="grid h-[4.5rem] grid-cols-3 [@media(max-height:460px)]:h-14">
-        {ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={cn(
-                "flex flex-col items-center justify-center gap-1 text-xs font-medium",
-                active ? "text-primary underline underline-offset-4" : "text-muted-foreground",
-              )}
-              disabled={disabled}
-              aria-current={active ? "page" : undefined}
-              onClick={() => onChange(item.id)}
-            >
-              <span className="grid size-7 place-items-center">
-                <Icon aria-hidden="true" className="size-5" />
-              </span>
-              {item.label}
-            </button>
-          );
-        })}
+    <nav
+      aria-label="Camera and gallery navigation"
+      className="relative z-30 grid shrink-0 place-items-center bg-background pt-[env(safe-area-inset-top)]"
+      style={{ height: guestHeaderSpace }}
+    >
+      <button
+        type="button"
+        aria-label="Back to Home"
+        className="absolute left-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full text-primary hover:bg-secondary focus-visible:outline-2 disabled:opacity-50"
+        style={{ marginTop: "calc(env(safe-area-inset-top) / 2)" }}
+        disabled={disabled}
+        onClick={() => onChange("home")}
+      >
+        <ArrowLeft aria-hidden="true" className="size-5" />
+      </button>
+      <div className="flex rounded-full bg-secondary p-1">
+        {views.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            aria-current={tab === id ? "page" : undefined}
+            disabled={disabled}
+            onClick={() => onChange(id)}
+            className={cn(
+              "min-h-10 rounded-full px-4 text-sm font-medium focus-visible:outline-2 disabled:opacity-50",
+              tab === id ? "bg-primary text-primary-foreground" : "text-primary hover:bg-primary/10",
+            )}
+          >
+            {label}
+          </button>
+        ))}
       </div>
     </nav>
   );

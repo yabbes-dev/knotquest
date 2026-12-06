@@ -21,7 +21,7 @@ import "@/app/guest-transitions.css";
 
 const GUEST_KEY = "card-guest";
 const STAY_KEY = "card-stay-welcome";
-const TAB_ORDER: GuestTab[] = ["capture", "home", "gallery"];
+const TAB_ORDER: GuestTab[] = ["home", "capture", "gallery"];
 
 export function GuestApp() {
   const [booting, setBooting] = useState(true);
@@ -433,9 +433,10 @@ export function GuestApp() {
 
   return (
     <main ref={guestShell} className={cn(
-      "relative mx-auto flex w-full max-w-md flex-col overflow-hidden bg-background",
+      "relative mx-auto flex w-full max-w-md flex-col overflow-hidden bg-background pb-[env(safe-area-inset-bottom)]",
       tab === "gallery" ? "h-dvh" : "h-[var(--capture-height,100dvh)]",
     )}>
+      {tab !== "home" ? <GuestNav tab={tab} onChange={changeTab} disabled={posting} /> : null}
       <div data-guest-tab-panel className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {tab === "capture" ? (
           <CaptureStage
@@ -455,12 +456,11 @@ export function GuestApp() {
         ) : (
           <div ref={guestScroll} data-gallery-scroll={tab === "gallery" ? "" : undefined} className={cn("min-h-0 flex-1", tab === "gallery" && "overflow-y-auto")}>
             {tab === "home" ? (
-              <EventHome profile={profile} />
-            ) : <GuestGallery submissions={state.submissions} profile={profile} postedId={postedId} />}
+              <EventHome profile={profile} onOpenCamera={() => changeTab("capture")} />
+            ) : <GuestGallery submissions={state.submissions} postedId={postedId} />}
           </div>
         )}
       </div>
-      <GuestNav tab={tab} onChange={changeTab} disabled={posting} />
     </main>
   );
 }
