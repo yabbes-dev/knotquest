@@ -37,7 +37,7 @@ export function GuestNav({ tab, onChange, disabled }: { tab: Exclude<GuestTab, "
             disabled={disabled}
             onClick={() => onChange(id)}
             className={cn(
-              "min-h-10 rounded-full px-4 text-sm font-medium focus-visible:outline-2 disabled:opacity-50",
+              "min-h-11 rounded-full px-4 text-sm font-medium focus-visible:outline-2 disabled:opacity-50",
               tab === id ? "bg-primary text-primary-foreground" : "text-primary hover:bg-primary/10",
             )}
           >

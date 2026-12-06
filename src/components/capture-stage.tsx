@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { LoaderCircle, Send, SwitchCamera, X } from "lucide-react";
+import { LoaderCircle, Send, SwitchCamera, Video, X } from "lucide-react";
 import { QUEST_ART, QUESTS, type Quest } from "@/content/event";
 import { captionFont } from "@/lib/caption-font";
 import { guestCardStage, guestCardViewport } from "@/lib/guest-card-layout";
@@ -192,10 +192,12 @@ export function CaptureStage({
         setCanFlipCamera(devices.filter((device) => device.kind === "videoinput").length > 1);
         setError(switchFailed ? "Couldn't switch cameras. The previous camera is back on." : null);
         setStage("live");
-      } catch {
+      } catch (error) {
         if (!cancelled) {
           stopStream();
-          setError("Allow the camera, then try again. If you're in WhatsApp or Instagram, open the link in Safari or Chrome.");
+          setError(error instanceof DOMException && error.name === "NotAllowedError"
+            ? "Allow camera access in your browser settings, then try again."
+            : "Couldn't open the camera. Check that it’s available, then try again.");
         }
       }
     }
@@ -289,8 +291,9 @@ export function CaptureStage({
   }
 
   function startRecording() {
+    if (stageRef.current !== "live" || modeRef.current === "recording") return;
     const stream = streamRef.current;
-    if (!stream || typeof MediaRecorder === "undefined" || stageRef.current !== "live") {
+    if (!stream || typeof MediaRecorder === "undefined") {
       setError("This browser can't record video. Open the link in Safari or Chrome.");
       return;
     }
@@ -314,13 +317,21 @@ export function CaptureStage({
       const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
       if (!blob.size) {
         setError("That video didn't take. Try again.");
+        setStage("live");
         return;
       }
       holdMedia(blob, "video");
     };
     recorderRef.current = recorder;
-    recorder.start();
+    try {
+      recorder.start();
+    } catch {
+      recorderRef.current = null;
+      setError("Couldn't start recording. Try again or take a photo.");
+      return;
+    }
     modeRef.current = "recording";
+    stageRef.current = "recording";
     setStage("recording");
     setProgress(0);
     setError(null);
@@ -457,7 +468,7 @@ export function CaptureStage({
             className="pointer-events-auto flex size-11 items-center justify-center rounded-full bg-black/55 text-white"
             onClick={discard}
             disabled={stage === "sending"}
-            aria-label="Discard"
+            aria-label="Discard and retake"
           >
             <X />
           </button>
@@ -470,6 +481,15 @@ export function CaptureStage({
           >
             <X />
           </button>
+        ) : !only && !photoOnly && stage === "live" ? (
+          <button
+            type="button"
+            className="pointer-events-auto flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-lg bg-black/70 px-2 text-[0.6875rem] font-semibold text-white"
+            onClick={startRecording}
+          >
+            <Video aria-hidden="true" className="size-4" />
+            Video
+          </button>
         ) : null}
       </div>
       <button
@@ -479,13 +499,14 @@ export function CaptureStage({
           stage === "recording" && "border-primary/25 bg-primary text-primary-foreground shadow-none active:enabled:translate-y-0 active:enabled:shadow-none",
         )}
         disabled={stage === "starting" || stage === "sending" || (reviewing && sendDisabled)}
-        aria-label={reviewing ? "Send" : photoOnly ? "Take photo" : "Take photo or hold to record"}
+        aria-label={reviewing ? "Post to gallery" : stage === "recording" ? "Stop recording" : "Take photo"}
         onPointerDown={reviewing || photoOnly ? undefined : onShutterDown}
         onPointerUp={reviewing ? undefined : onShutterUp}
         onPointerCancel={reviewing ? undefined : onShutterUp}
         onContextMenu={(event) => event.preventDefault()}
         onClick={(event) => {
           if (reviewing) void send();
+          else if (modeRef.current === "recording") stopRecording();
           else if (event.detail === 0) void takePhoto();
         }}
       >
@@ -498,7 +519,12 @@ export function CaptureStage({
             <span className="size-7 rounded-md bg-white" />
           </>
         ) : null}
-        {reviewing ? <Send aria-hidden="true" data-capture-send className="absolute size-7" /> : null}
+        {reviewing ? (
+          <span data-capture-send className="flex flex-col items-center gap-0.5 text-xs font-semibold">
+            <Send aria-hidden="true" className="size-5" />
+            Post
+          </span>
+        ) : null}
       </button>
       {stage === "live" && canFlipCamera ? (
         <button
@@ -557,10 +583,15 @@ export function CaptureStage({
         {!only && (!reviewing || !quest.custom) ? (
           <p
             data-capture-prompt
-            className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-black/75 to-transparent px-3 pt-2 pb-5 text-center text-[1.65rem] leading-none text-white"
+            className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-black/90 via-black/65 to-transparent px-3 pt-2 pb-5 text-center text-[1.65rem] leading-none text-white [text-shadow:0_1px_3px_#000]"
             style={captionFont.style}
           >
             {quest.custom ? "Add your own caption" : quest.prompt}
+          </p>
+        ) : null}
+        {stage === "recording" ? (
+          <p role="status" className="pointer-events-none absolute inset-x-0 bottom-25 z-10 mx-auto w-fit rounded-full bg-black/75 px-3 py-1 text-xs font-medium text-white">
+            Recording
           </p>
         ) : null}
         {!only && stage === "starting" && !error ? (
@@ -574,7 +605,7 @@ export function CaptureStage({
         {!only && stage === "starting" && error ? (
           <div className="absolute inset-x-4 top-1/2 z-10 -translate-y-1/2 text-center text-sm text-white">
             <p role="alert">{error}</p>
-            <button type="button" className="mt-2 px-3 py-2 underline" onClick={() => setAttempt((value) => value + 1)}>
+            <button type="button" className="mt-1 min-h-11 rounded-full bg-white px-4 text-black" onClick={() => setAttempt((value) => value + 1)}>
               Try again
             </button>
           </div>
@@ -598,21 +629,24 @@ export function CaptureStage({
         {reviewing ? (
           <div className="px-5 pb-3">
             {quest.custom ? (
-              <input
-                data-capture-caption
-                value={caption}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setCaption(value);
-                  if (blobRef.current && mediaKind) {
-                    onDraftChange?.({ blob: blobRef.current, kind: mediaKind, lens: selected, caption: value });
-                  }
-                }}
-                maxLength={80}
-                placeholder="Add a caption"
-                aria-label="Caption"
-                className="w-full border-0 border-b border-current/40 bg-transparent px-0 py-2 text-base text-inherit placeholder:opacity-60 focus-visible:outline-2 focus-visible:outline-primary"
-              />
+              <label className="block text-sm font-medium">
+                Caption
+                <input
+                  data-capture-caption
+                  value={caption}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setCaption(value);
+                    if (blobRef.current && mediaKind) {
+                      onDraftChange?.({ blob: blobRef.current, kind: mediaKind, lens: selected, caption: value });
+                    }
+                  }}
+                  maxLength={80}
+                  required
+                  placeholder="Add a caption"
+                  className="mt-1 min-h-11 w-full rounded-md border border-primary/35 bg-card px-3 text-base font-normal text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary"
+                />
+              </label>
             ) : only ? (
               <p className="text-center text-base">{quest.prompt}</p>
             ) : null}
@@ -622,9 +656,6 @@ export function CaptureStage({
             {only ? <p className="px-8 pb-1 text-center text-base font-medium">{quest.prompt}</p> : null}
             {only && photoOnly ? (
               <p className="px-8 pb-1 text-center text-xs text-white/70">Tap when you’re ready.</p>
-            ) : null}
-            {stage === "recording" ? (
-              <p role="status" className="sr-only">Recording</p>
             ) : null}
             {only ? null : (
             <div

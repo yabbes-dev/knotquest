@@ -12,7 +12,7 @@ export const guestCardStage: CSSProperties = {
 export const guestCardViewport: CSSProperties = {
   placeSelf: "end center",
   width: "84%",
-  height: "min(100%, 60dvh)",
+  height: "min(100%, 72dvh)",
   minHeight: 0,
   borderRadius: "1.25rem",
 };

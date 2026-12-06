@@ -1,4 +1,6 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { animate, createScope, stagger } from "animejs";
+import { createDrawable } from "animejs/svg";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { WeddingHero } from "@/components/wedding-masthead";
 import { guestCardStage, guestCardViewport } from "@/lib/guest-card-layout";
@@ -12,12 +14,35 @@ const mehndiAccents = [
   { placement: "left-[9%] bottom-[16%] size-9 rotate-12", delay: "-3s", flower: true },
   { placement: "left-[29%] bottom-[5%] size-7 rotate-45", delay: "-6s", flower: false },
 ];
+const MEHNDI_DRAWN = "card-mehndi-drawn";
 
 export function EventHome({ profile, onOpenCamera }: { profile: ReactNode; onOpenCamera: () => void }) {
   const scroller = useRef<HTMLDivElement>(null);
   const schedule = useRef<HTMLElement>(null);
   const invitation = useRef<HTMLDivElement>(null);
+  const artwork = useRef<HTMLDivElement>(null);
   const [showingSchedule, setShowingSchedule] = useState(false);
+
+  useLayoutEffect(() => {
+    const root = artwork.current;
+    if (!root || sessionStorage.getItem(MEHNDI_DRAWN)) return;
+
+    const scope = createScope({
+      root,
+      mediaQueries: { motion: motionAllowed },
+    }).add((scope) => {
+      if (!scope?.matches.motion || sessionStorage.getItem(MEHNDI_DRAWN)) return;
+      animate(createDrawable(".mehndi-accent :is(circle, path:not([stroke-width]))"), {
+        draw: ["0 0", "0 1"],
+        duration: 460,
+        delay: stagger(22),
+        ease: "out(2)",
+        onComplete: () => sessionStorage.setItem(MEHNDI_DRAWN, "1"),
+      });
+    });
+
+    return () => { scope.revert(); };
+  }, []);
 
   return (
     <div
@@ -42,7 +67,7 @@ export function EventHome({ profile, onOpenCamera }: { profile: ReactNode; onOpe
       }}
     >
       <div className="sticky top-0 isolate h-full w-full overflow-clip" style={guestCardStage}>
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        <div ref={artwork} aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
           <div className="absolute -left-[9%] top-[7%] aspect-square w-[68%] max-w-80 -rotate-12 bg-[url('/illustrations/mehndi.svg')] bg-contain bg-no-repeat opacity-50" />
           <div className="absolute -right-[9%] bottom-[3%] aspect-square w-[62%] max-w-72 rotate-[168deg] bg-[url('/illustrations/mehndi.svg')] bg-contain bg-no-repeat opacity-50" />
           {mehndiAccents.map(({ placement, delay, flower }) => (
@@ -82,7 +107,7 @@ export function EventHome({ profile, onOpenCamera }: { profile: ReactNode; onOpe
                 tabIndex={showingSchedule ? -1 : undefined}
                 className="mt-3 min-h-11 rounded-md border border-white/60 bg-black/30 px-4 text-sm font-medium text-white hover:bg-black/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
-                Click and view
+                Open camera
               </button>
             </WeddingHero>
             <div
@@ -104,7 +129,7 @@ export function EventHome({ profile, onOpenCamera }: { profile: ReactNode; onOpe
                 <li className="py-2">Wedding ceremony</li>
                 <li className="py-2">Reception</li>
               </ol>
-              <p className="mt-3 text-xs">Timings to be confirmed</p>
+              <p className="mt-3 text-sm text-white/90">Timings to be confirmed</p>
             </div>
           </section>
         </div>

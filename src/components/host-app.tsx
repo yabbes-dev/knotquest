@@ -179,20 +179,20 @@ export function HostApp() {
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
         <Card className="gap-3 rounded-none border-0 border-t bg-transparent py-4 shadow-none ring-0">
           <CardHeader className="px-0">
-            <CardTitle className="text-2xl">Photos</CardTitle>
+            <CardTitle className="text-2xl">Photo and video submissions</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 px-0">
             {frames.map((submission) => (
               <div key={submission.id} className="flex items-center justify-between gap-3 border-b py-2">
                 <div className="min-w-0">
                   <p className="text-sm font-medium">{submission.guestName}</p>
-                  <p className="truncate text-sm text-muted-foreground">{submission.prompt || "A photo"}</p>
+                  <p className="truncate text-sm text-muted-foreground">{submission.prompt || (submission.kind === "video" ? "A video" : "A photo")}</p>
                 </div>
                 <div className="flex shrink-0 gap-2">
-                  <Button type="button" variant="outline" size="sm" onClick={() => void toggle(submission.id, !submission.hidden)}>
+                  <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => void toggle(submission.id, !submission.hidden)}>
                     {submission.hidden ? "Show" : "Hide"}
                   </Button>
-                  <Button type="button" variant="destructive" size="sm" onClick={() => void remove(submission.id)}>
+                  <Button type="button" variant="destructive" size="sm" className="min-h-11" onClick={() => void remove(submission.id)}>
                     Delete
                   </Button>
                 </div>
