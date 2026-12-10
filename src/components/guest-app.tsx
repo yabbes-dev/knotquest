@@ -6,7 +6,7 @@ import { ArrowRightIcon, Camera } from "lucide-react";
 import { CaptureStage } from "@/components/capture-stage";
 import { EventHome } from "@/components/event-home";
 import { GuestQuests } from "@/components/guest-quests";
-import { GuestGallery, type WallView } from "@/components/guest-gallery";
+import { GuestGallery } from "@/components/guest-gallery";
 import { GuestNav, type GuestTab } from "@/components/guest-nav";
 import { GuestProfile } from "@/components/guest-profile";
 import { WeddingHero, WeddingMonogram } from "@/components/wedding-masthead";
@@ -34,7 +34,6 @@ export function GuestApp() {
   const [savingName, setSavingName] = useState(false);
   const [atHome, setAtHome] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
-  const [wallView, setWallView] = useState<WallView>("feed");
   const [tab, setTab] = useState<GuestTab>("event");
 
   const [camera, setCamera] = useState<Quest | null>(null);
@@ -42,7 +41,6 @@ export function GuestApp() {
   const [posting, setPosting] = useState(false);
   const [postedId, setPostedId] = useState<string | null>(null);
   const guestScroll = useRef<HTMLDivElement>(null);
-  const galleryScroll = useRef(0);
   const tabTransition = useRef<ViewTransition | null>(null);
   const tabRequest = useRef(0);
 
@@ -54,7 +52,6 @@ export function GuestApp() {
     function updateTab() {
       if (request !== tabRequest.current) return;
       if (tab === "wall") {
-        if (wallView === "feed") galleryScroll.current = guestScroll.current?.scrollTop ?? 0;
         setPostedId(null);
       }
       setTab(next);
@@ -80,8 +77,8 @@ export function GuestApp() {
   }
 
   useLayoutEffect(() => {
-    if (guestScroll.current) guestScroll.current.scrollTop = tab === "wall" && wallView === "feed" ? galleryScroll.current : 0;
-  }, [tab, camera, wallView]);
+    if (guestScroll.current) guestScroll.current.scrollTop = 0;
+  }, [tab, camera]);
 
   const guestShell = useRef<HTMLElement>(null);
 
@@ -226,7 +223,6 @@ export function GuestApp() {
     setTab("event");
     setPostedId(null);
     setQuestPosted(false);
-    galleryScroll.current = 0;
     setCamera(null);
     setError(null);
   }
@@ -285,7 +281,7 @@ export function GuestApp() {
 
   if (showSelfieCamera && guest) {
     return (
-      <main className="flex h-dvh flex-col bg-black">
+      <main data-guest-viewport className="flex h-dvh flex-col bg-black">
         <CaptureStage
           guestId={guest.id}
           facing="user"
@@ -435,8 +431,9 @@ export function GuestApp() {
   }
 
   return (
-    <main ref={guestShell} className={cn(
-      "relative mx-auto flex w-full max-w-md flex-col overflow-hidden bg-background pb-[env(safe-area-inset-bottom)]",
+    <main data-guest-viewport ref={guestShell} className={cn(
+      "mx-auto flex w-full flex-col overflow-hidden bg-background",
+      !camera && "max-w-md pb-[env(safe-area-inset-bottom)]",
       tab === "wall" && !camera ? "h-dvh" : "h-[var(--capture-height,100dvh)]",
     )}>
       <div data-guest-tab-panel className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -449,7 +446,6 @@ export function GuestApp() {
             onSaved={(submission) => {
               showPostedSubmission(submission);
               setPostedId(submission.id);
-              galleryScroll.current = 0;
               if (guestScroll.current && tab === "wall") guestScroll.current.scrollTop = 0;
               setQuestPosted(tab === "quest");
               setCamera(null);
@@ -462,46 +458,13 @@ export function GuestApp() {
           <>
             <header className="flex shrink-0 items-center gap-2 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
               <h1 className="font-script text-5xl leading-tight text-primary">{tab === "quest" ? "Quest" : "Wall"}</h1>
-              {tab === "wall" && (
-                <div className="flex gap-0.5 rounded-full bg-secondary p-0.5" role="group" aria-label="Wall layout">
-                  {(["feed", "stack"] as const).map((view) => (
-                    <button
-                      key={view}
-                      type="button"
-                      aria-pressed={wallView === view}
-                      onClick={() => {
-                        if (view === wallView) return;
-                        if (wallView === "feed") galleryScroll.current = guestScroll.current?.scrollTop ?? 0;
-                        setWallView(view);
-                      }}
-                      className={cn(
-                        "min-h-11 rounded-full px-2.5 text-xs font-medium capitalize focus-visible:outline-2",
-                        wallView === view ? "bg-primary text-primary-foreground" : "text-primary",
-                      )}
-                    >
-                      {view}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {tab === "wall" && (
-                <button
-                  type="button"
-                  aria-label="Open camera"
-                  className="ml-auto grid size-11 shrink-0 place-items-center rounded-full bg-secondary text-primary focus-visible:outline-2"
-                  onClick={openWallCamera}
-                >
-                  <Camera aria-hidden="true" className="size-5" />
-                </button>
-              )}
             </header>
             <div
               ref={guestScroll}
-              data-gallery-scroll={tab === "wall" ? "" : undefined}
-              className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+              className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-none"
             >
               {tab === "wall" ? (
-                <GuestGallery submissions={state.submissions} postedId={postedId} view={wallView} />
+                <GuestGallery submissions={state.submissions} postedId={postedId} view="stack" />
               ) : (
                 <>
                   {questPosted && (
@@ -517,6 +480,20 @@ export function GuestApp() {
                 </>
               )}
             </div>
+            {tab === "wall" && (
+              <div className="flex shrink-0 justify-center px-4 pt-2 pb-3">
+                <button
+                  type="button"
+                  className="grid justify-items-center gap-1.5 rounded-lg px-3 text-center text-sm font-medium text-primary focus-visible:outline-2"
+                  onClick={openWallCamera}
+                >
+                  <span className="grid size-11 place-items-center rounded-full bg-secondary">
+                    <Camera aria-hidden="true" className="size-5" />
+                  </span>
+                  <span>Take a photo and add it to the stack</span>
+                </button>
+              </div>
+            )}
           </>
         )}
       </div>

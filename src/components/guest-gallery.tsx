@@ -1,61 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode, type PointerEvent } from "react";
+import { flushSync } from "react-dom";
 import { Images, Pause, Play } from "lucide-react";
 import { captionFont } from "@/lib/caption-font";
-import { gsap, motionAllowed, useGSAP } from "@/lib/guest-motion";
+import { motionAllowed } from "@/lib/guest-motion";
 import { SELFIE } from "@/content/event";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { Submission } from "@/lib/types";
 
 function GalleryPrint({ id, index, children }: { id: string; index: number; children: ReactNode }) {
-  const print = useRef<HTMLLIElement>(null);
   const tilt = 2 + [...id].reduce((sum, character) => sum + character.charCodeAt(0), 0) % 4;
-
-  useGSAP(() => {
-    const element = print.current;
-    if (!element || !("IntersectionObserver" in window)) return;
-    const root = element.closest("[data-gallery-scroll]");
-    if (!root) return;
-
-    const media = gsap.matchMedia();
-    media.add(motionAllowed, () => {
-      const revealThreshold = 0.08;
-      const entrance = gsap.fromTo(
-        element,
-        { opacity: 0, "--print-reveal-y": "22px" },
-        { opacity: 1, "--print-reveal-y": "0px", duration: 0.44, ease: "power3.out", paused: true, immediateRender: false },
-      );
-
-      const reveal = () => {
-        observer.disconnect();
-        element.removeEventListener("focusin", reveal);
-        element.style.removeProperty("pointer-events");
-        entrance.play(0);
-      };
-
-      const observer = new IntersectionObserver(([entry]) => {
-        if (entry.isIntersecting && entry.intersectionRatio >= revealThreshold) reveal();
-      }, { root, threshold: revealThreshold });
-
-      element.style.opacity = "0";
-      element.style.pointerEvents = "none";
-      element.addEventListener("focusin", reveal);
-      observer.observe(element);
-      return () => {
-        observer.disconnect();
-        element.removeEventListener("focusin", reveal);
-        element.style.removeProperty("opacity");
-        element.style.removeProperty("pointer-events");
-      };
-    });
-    return () => media.revert();
-  });
-
   const right = index % 2 === 1;
   return (
     <li
-      ref={print}
       className="relative focus-within:z-10"
       style={{
         alignSelf: right ? "flex-end" : "flex-start",
@@ -65,7 +23,6 @@ function GalleryPrint({ id, index, children }: { id: string; index: number; chil
         background: "#fffefa",
         boxShadow: "0 1px 3px rgb(48 57 42 / 15%), 0 8px 18px rgb(48 57 42 / 16%)",
         rotate: `${right ? tilt : -tilt}deg`,
-        translate: "0 var(--print-reveal-y, 0px)",
       }}
     >
       {children}
@@ -133,7 +90,13 @@ function WallVideo({ post, active }: { post: Submission; active: boolean }) {
 
 export type WallView = "feed" | "stack";
 
-const stackAngles = [-3, 5, -8, 11];
+const stackTilts = [-4, 10, -11, 3];
+const dragFollow = 0.9;
+
+function stackTilt(post: Submission, position: number) {
+  const hash = [...post.id].reduce((value, character) => Math.imul(value, 31) + character.charCodeAt(0), 0) >>> 0;
+  return stackTilts[position % stackTilts.length] + ((hash % 9) - 4) / 4;
+}
 
 function PolaroidStack({ posts, renderPost }: {
   posts: Submission[];
@@ -142,34 +105,46 @@ function PolaroidStack({ posts, renderPost }: {
   const [frontId, setFrontId] = useState<string | null>(null);
   const start = useRef<{ x: number; y: number; id: number } | null>(null);
   const swiped = useRef(false);
-  const pile = useRef<HTMLUListElement>(null);
+  const frontPrint = useRef<HTMLLIElement>(null);
   const exit = useRef<Animation | null>(null);
+  const previousPrint = useRef<HTMLLIElement>(null);
   const index = Math.max(0, posts.findIndex((post) => post.id === frontId));
 
   useEffect(() => () => exit.current?.cancel(), []);
 
-  function move(direction: -1 | 1, offset = 0) {
+  function offsetOf(card: HTMLElement) {
+    return Number.parseFloat(card.style.translate) || 0;
+  }
+
+  function leftEdge(card: HTMLElement) {
+    return offsetOf(card) - card.getBoundingClientRect().right - 24;
+  }
+
+  function move(direction: -1 | 1, commit = true) {
     if (exit.current) return;
-    const next = posts[index + direction];
-    const card = pile.current?.firstElementChild as HTMLElement | null;
+    const next = commit ? posts[index + direction] : undefined;
+    const incoming = direction === -1;
+    const card = incoming ? previousPrint.current : frontPrint.current;
     if (!card || !window.matchMedia(motionAllowed).matches) {
-      card?.style.removeProperty("translate");
       if (next) setFrontId(next.id);
       return;
     }
+    if (incoming && !next && !card.style.translate) return;
 
-    const bounds = card.getBoundingClientRect();
-    const destination = !next ? 0 : direction === 1
-      ? offset - bounds.right - 24
-      : offset + window.innerWidth - bounds.left + 24;
+    const edge = leftEdge(card);
+    const offset = incoming && !card.style.translate ? edge : offsetOf(card);
+    const destination = incoming ? (next ? 0 : edge) : (next ? edge : 0);
+    if (incoming) card.style.opacity = "1";
+
     const animation = card.animate(
       [{ translate: `${offset}px 0` }, { translate: `${destination}px 0` }],
-      { duration: next ? 240 : 160, easing: "ease-out", fill: "forwards" },
+      { duration: next ? 264 : 160, easing: "ease-out", fill: "forwards" },
     );
     exit.current = animation;
     void animation.finished.then(() => {
-      if (next) setFrontId(next.id);
+      if (next) flushSync(() => setFrontId(next.id));
       card.style.removeProperty("translate");
+      card.style.removeProperty("opacity");
       animation.cancel();
       exit.current = null;
     }, () => {
@@ -193,9 +168,19 @@ function PolaroidStack({ posts, renderPost }: {
     if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.setPointerCapture(event.pointerId);
     }
-    const card = pile.current?.firstElementChild as HTMLElement | null;
-    if (card && window.matchMedia(motionAllowed).matches) {
-      card.style.translate = `${dx}px 0`;
+    if (!window.matchMedia(motionAllowed).matches) return;
+    const front = frontPrint.current;
+    const previous = previousPrint.current;
+    if (dx > 0) {
+      front?.style.removeProperty("translate");
+      if (previous) {
+        previous.style.translate = `${Math.min(0, leftEdge(previous) + dx * dragFollow)}px 0`;
+        previous.style.opacity = "1";
+      }
+    } else {
+      previous?.style.removeProperty("translate");
+      previous?.style.removeProperty("opacity");
+      if (front) front.style.translate = `${dx * dragFollow}px 0`;
     }
   }
 
@@ -204,21 +189,25 @@ function PolaroidStack({ posts, renderPost }: {
     if (!origin || origin.id !== event.pointerId) return;
     start.current = null;
     if (!swiped.current) return;
-    const card = pile.current?.firstElementChild as HTMLElement | null;
     const dx = event.clientX - origin.x;
-    if (event.type === "pointercancel" || Math.abs(dx) < 40) {
-      card?.style.removeProperty("translate");
-      return;
+    const commit = event.type !== "pointercancel" && Math.abs(dx) >= 40;
+    const direction = commit ? (dx < 0 ? 1 : -1) : previousPrint.current?.style.translate ? -1 : 1;
+    if (direction === -1) frontPrint.current?.style.removeProperty("translate");
+    else {
+      previousPrint.current?.style.removeProperty("translate");
+      previousPrint.current?.style.removeProperty("opacity");
     }
-    move(dx < 0 ? 1 : -1, Number.parseFloat(card?.style.translate ?? "") || 0);
+    move(direction, commit);
   }
+
+  const previous = posts[index - 1];
+  const printStyle = "bg-[#fffefa] p-3 shadow-[0_1px_3px_#30392a26,0_8px_18px_#30392a29] [&>p]:h-24 [&>p]:overflow-y-auto [&>p]:overscroll-none [&>p]:text-[1.4rem]";
 
   return (
     <div className="grid w-full justify-items-center px-6 py-6">
       <ul
-        ref={pile}
         aria-label="Polaroid stack"
-        className="isolate grid w-full max-w-[min(18rem,51dvh)] touch-pan-y select-none"
+        className="relative isolate grid w-full max-w-[min(18rem,51dvh)] touch-pan-y select-none"
         onPointerDown={beginSwipe}
         tabIndex={0}
         onPointerMove={dragSwipe}
@@ -239,19 +228,29 @@ function PolaroidStack({ posts, renderPost }: {
         {posts.slice(index, index + 4).map((post, depth) => (
           <li
             key={post.id}
+            ref={depth === 0 ? frontPrint : undefined}
             inert={depth > 0}
-            className="col-start-1 row-start-1 self-start bg-[#fffefa] p-3 shadow-[0_1px_3px_#30392a26,0_8px_18px_#30392a29] motion-safe:transition-[rotate,transform] motion-safe:duration-200"
+            className={`col-start-1 row-start-1 self-start ${printStyle}`}
             style={{
-              rotate: `${stackAngles[depth]}deg`,
-              transform: `translate(${depth % 2 ? depth * 2 : -depth * 2}px, ${depth * 5}px)`,
+              rotate: `${stackTilt(post, posts.length - 1 - index - depth)}deg`,
               zIndex: 4 - depth,
             }}
           >
             {renderPost(post, depth === 0)}
           </li>
         ))}
+        {previous && (
+          <li
+            key={previous.id}
+            ref={previousPrint}
+            inert
+            className={`absolute inset-x-0 top-0 z-[5] opacity-0 ${printStyle}`}
+            style={{ rotate: `${stackTilt(previous, posts.length - index)}deg` }}
+          >
+            {renderPost(previous, false)}
+          </li>
+        )}
       </ul>
-
     </div>
   );
 }
@@ -277,7 +276,7 @@ export function GuestGallery({ submissions, postedId, view }: {
             <WallVideo key={post.createdAt} post={post} active={active} />
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
-            <img className="block aspect-[4/5] w-full object-cover" src={post.url} alt={post.prompt || `Photo by ${post.guestName}`} loading={active ? "lazy" : "eager"} draggable={false} decoding="async" />
+            <img className="block aspect-[4/5] w-full object-cover" src={post.url} alt={post.prompt || `Photo by ${post.guestName}`} draggable={false} decoding="async" />
           )}
           <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-2 bg-gradient-to-b from-black/80 via-black/55 to-transparent px-3 pt-3 pb-6 text-white">
             <Avatar className="shrink-0 ring-1 ring-white/70">

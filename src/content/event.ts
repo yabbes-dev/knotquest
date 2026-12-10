@@ -14,21 +14,26 @@ export const SELFIE: Quest = {
 };
 
 export const QUESTS: readonly Quest[] = [
-  { id: "glance", prompt: "Someone you want to remember.", kind: "photo" },
-  { id: "hands", prompt: "Hands. Rings, mehndi, or two people holding on.", kind: "photo" },
-  { id: "shoes", prompt: "The shoes under the table.", kind: "photo" },
-  { id: "toast", prompt: "A toast, or a drink being poured.", kind: "photo" },
-  { id: "laugh", prompt: "Someone laughing. No need to pose.", kind: "photo" },
+  { id: "instant-duet", prompt: "New friend, instant duet — Film yourselves singing together.", kind: "video" },
+  { id: "final-touch", prompt: "The final touch — Snap a hair fix or makeup touch-up.", kind: "photo" },
+  { id: "first-bite", prompt: "First bite, first reaction — Catch someone trying dinner.", kind: "photo" },
+  { id: "popcorn-catch", prompt: "Popcorn catch — Capture someone catching popcorn in their mouth.", kind: "photo" },
+  { id: "cheek-kiss", prompt: "A little cheek kiss — Snap a kiss on the cheek.", kind: "photo" },
+  { id: "childhood-pose", prompt: "Same pose, years later — Recreate a childhood pose with a sibling or cousin.", kind: "photo" },
+  { id: "dance-move", prompt: "Show me your move — Film someone teaching you their signature dance move.", kind: "video" },
+  { id: "matching-outfits", prompt: "Twins by accident — Snap two guests who accidentally matched outfits.", kind: "photo" },
   { id: "custom", prompt: "Your own", kind: "photo", custom: true },
 ];
 
 export const QUEST_ART: Record<string, string> = {
-  glance: "/illustrations/people.svg",
-  hands: "/illustrations/ring.svg",
-  shoes: "/illustrations/shoe.svg",
-  toast: "/illustrations/glasses.svg",
-  laugh: "/illustrations/laugh.svg",
-  custom: "/illustrations/pencil.svg",
+  "instant-duet": "/illustrations/people.svg",
+  "final-touch": "/illustrations/ring.svg",
+  "first-bite": "/illustrations/glasses.svg",
+  "popcorn-catch": "/illustrations/laugh.svg",
+  "cheek-kiss": "/illustrations/people.svg",
+  "childhood-pose": "/illustrations/people.svg",
+  "dance-move": "/illustrations/shoe.svg",
+  "matching-outfits": "/illustrations/people.svg",
 };
 
 export function questById(id: string): Quest | null {

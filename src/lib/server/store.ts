@@ -218,6 +218,9 @@ export async function saveSubmission(input: {
   }
   const ext = photoExt ?? videoExt ?? ".jpg";
   const kind: QuestKind = photoExt ? "photo" : "video";
+  if (quest.kind === "video" && kind !== "video") {
+    return { ok: false, error: "Record a video for this quest.", status: 400 };
+  }
   const db = supabase();
 
   const guest = await db.from("guests").select("id, name").eq("id", input.guestId).maybeSingle();

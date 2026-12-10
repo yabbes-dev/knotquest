@@ -67,7 +67,7 @@ export function GuestQuests({ mine, onCapture }: {
         onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
-        className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2.5rem)] max-w-sm overflow-y-auto rounded-xl bg-transparent text-foreground backdrop:bg-black/70"
+        className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2.5rem)] max-w-sm overflow-y-auto overscroll-none rounded-xl bg-transparent text-foreground backdrop:bg-black/70"
       >
         {preview && selected && (
           <div className="grid gap-3 p-1">

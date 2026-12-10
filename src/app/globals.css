@@ -50,6 +50,22 @@ html {
   height: 100%;
 }
 
+html,
+body {
+  overscroll-behavior: none;
+}
+
+html:has([data-guest-viewport]),
+body:has([data-guest-viewport]) {
+  overflow: hidden;
+}
+
+[data-guest-viewport] {
+  position: fixed;
+  inset: 0 0 auto;
+  touch-action: pinch-zoom;
+}
+
 body {
   min-height: 100%;
   margin: 0;
@@ -987,20 +1003,4 @@ body {
   font-size: clamp(3rem, 10vw, 5.5rem);
   line-height: 0.98;
   text-wrap: balance;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .mehndi-accent {
-    animation: mehndi-sway 7s ease-in-out infinite;
-  }
-}
-
-@keyframes mehndi-sway {
-  0%, 100% {
-    translate: 0 0;
-  }
-  50% {
-    translate: 0 -7px;
-    scale: 1.08;
-  }
 }
