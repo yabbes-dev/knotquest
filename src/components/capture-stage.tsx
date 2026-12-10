@@ -53,7 +53,7 @@ export function CaptureStage({
   const [attempt, setAttempt] = useState(0);
   const [canFlipCamera, setCanFlipCamera] = useState(false);
   const [activeFacing, setActiveFacing] = useState(facing);
-  const [flipSelfie, setFlipSelfie] = useState(false);
+  const [flipSelfie, setFlipSelfie] = useState(true);
   const [flippingPhoto, setFlippingPhoto] = useState(false);
 
   const reviewing = stage === "review" || stage === "sending";
