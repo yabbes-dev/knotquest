@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Images, Pause, Play, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode, type PointerEvent } from "react";
+import { Images, Pause, Play } from "lucide-react";
 import { captionFont } from "@/lib/caption-font";
 import { gsap, motionAllowed, useGSAP } from "@/lib/guest-motion";
 import { SELFIE } from "@/content/event";
@@ -73,14 +73,14 @@ function GalleryPrint({ id, index, children }: { id: string; index: number; chil
   );
 }
 
-function WallVideo({ post }: { post: Submission }) {
+function WallVideo({ post, active }: { post: Submission; active: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const manuallyPaused = useRef(false);
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
     const element = video.current;
-    if (!element || !("IntersectionObserver" in window)) return;
+    if (!active || !element || !("IntersectionObserver" in window)) return;
 
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.intersectionRatio < 0.5) {
@@ -95,7 +95,7 @@ function WallVideo({ post }: { post: Submission }) {
       observer.disconnect();
       element.pause();
     };
-  }, []);
+  }, [active]);
 
   function togglePlayback() {
     const element = video.current;
@@ -113,92 +113,205 @@ function WallVideo({ post }: { post: Submission }) {
         src={post.url}
         muted
         playsInline
-        preload="none"
+        preload={active ? "none" : "metadata"}
         aria-label={post.prompt || `Video by ${post.guestName}`}
         onPlaying={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
       />
-      <button
+      {active && <button
         type="button"
         aria-label={playing ? "Pause video" : "Play video"}
         onClick={togglePlayback}
         className="absolute top-1/2 left-1/2 grid size-12 -translate-1/2 place-items-center rounded-full bg-black/60 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
       >
         {playing ? <Pause aria-hidden="true" className="size-5 fill-current" /> : <Play aria-hidden="true" className="size-5 fill-current" />}
-      </button>
+      </button>}
     </div>
   );
 }
 
-export function GuestGallery({ submissions, postedId }: { submissions: Submission[]; postedId: string | null }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const viewer = useRef<HTMLDialogElement>(null);
+export type WallView = "feed" | "stack";
+
+const stackAngles = [-3, 5, -8, 11];
+
+function PolaroidStack({ posts, renderPost }: {
+  posts: Submission[];
+  renderPost: (post: Submission, active: boolean) => ReactNode;
+}) {
+  const [frontId, setFrontId] = useState<string | null>(null);
+  const start = useRef<{ x: number; y: number; id: number } | null>(null);
+  const swiped = useRef(false);
+  const pile = useRef<HTMLUListElement>(null);
+  const exit = useRef<Animation | null>(null);
+  const index = Math.max(0, posts.findIndex((post) => post.id === frontId));
+
+  useEffect(() => () => exit.current?.cancel(), []);
+
+  function move(direction: -1 | 1, offset = 0) {
+    if (exit.current) return;
+    const next = posts[index + direction];
+    const card = pile.current?.firstElementChild as HTMLElement | null;
+    if (!card || !window.matchMedia(motionAllowed).matches) {
+      card?.style.removeProperty("translate");
+      if (next) setFrontId(next.id);
+      return;
+    }
+
+    const bounds = card.getBoundingClientRect();
+    const destination = !next ? 0 : direction === 1
+      ? offset - bounds.right - 24
+      : offset + window.innerWidth - bounds.left + 24;
+    const animation = card.animate(
+      [{ translate: `${offset}px 0` }, { translate: `${destination}px 0` }],
+      { duration: next ? 240 : 160, easing: "ease-out", fill: "forwards" },
+    );
+    exit.current = animation;
+    void animation.finished.then(() => {
+      if (next) setFrontId(next.id);
+      card.style.removeProperty("translate");
+      animation.cancel();
+      exit.current = null;
+    }, () => {
+      exit.current = null;
+    });
+  }
+
+  function beginSwipe(event: PointerEvent<HTMLUListElement>) {
+    if (!event.isPrimary || event.button !== 0 || exit.current) return;
+    swiped.current = false;
+    start.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
+  }
+
+  function dragSwipe(event: PointerEvent<HTMLUListElement>) {
+    const origin = start.current;
+    if (!origin || origin.id !== event.pointerId) return;
+    const dx = event.clientX - origin.x;
+    const dy = event.clientY - origin.y;
+    if (!swiped.current && (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy))) return;
+    swiped.current = true;
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    const card = pile.current?.firstElementChild as HTMLElement | null;
+    if (card && window.matchMedia(motionAllowed).matches) {
+      card.style.translate = `${dx}px 0`;
+    }
+  }
+
+  function endSwipe(event: PointerEvent<HTMLUListElement>) {
+    const origin = start.current;
+    if (!origin || origin.id !== event.pointerId) return;
+    start.current = null;
+    if (!swiped.current) return;
+    const card = pile.current?.firstElementChild as HTMLElement | null;
+    const dx = event.clientX - origin.x;
+    if (event.type === "pointercancel" || Math.abs(dx) < 40) {
+      card?.style.removeProperty("translate");
+      return;
+    }
+    move(dx < 0 ? 1 : -1, Number.parseFloat(card?.style.translate ?? "") || 0);
+  }
+
+  return (
+    <div className="grid w-full justify-items-center px-6 py-6">
+      <ul
+        ref={pile}
+        aria-label="Polaroid stack"
+        className="isolate grid w-full max-w-[min(18rem,51dvh)] touch-pan-y select-none"
+        onPointerDown={beginSwipe}
+        tabIndex={0}
+        onPointerMove={dragSwipe}
+        onPointerUp={endSwipe}
+        onPointerCancel={endSwipe}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          move(event.key === "ArrowLeft" ? -1 : 1);
+        }}
+        onClickCapture={(event) => {
+          if (!swiped.current || event.detail === 0) return;
+          event.stopPropagation();
+          event.preventDefault();
+          swiped.current = false;
+        }}
+      >
+        {posts.slice(index, index + 4).map((post, depth) => (
+          <li
+            key={post.id}
+            inert={depth > 0}
+            className="col-start-1 row-start-1 self-start bg-[#fffefa] p-3 shadow-[0_1px_3px_#30392a26,0_8px_18px_#30392a29] motion-safe:transition-[rotate,transform] motion-safe:duration-200"
+            style={{
+              rotate: `${stackAngles[depth]}deg`,
+              transform: `translate(${depth % 2 ? depth * 2 : -depth * 2}px, ${depth * 5}px)`,
+              zIndex: 4 - depth,
+            }}
+          >
+            {renderPost(post, depth === 0)}
+          </li>
+        ))}
+      </ul>
+
+    </div>
+  );
+}
+
+export function GuestGallery({ submissions, postedId, view }: {
+  submissions: Submission[];
+  postedId: string | null;
+  view: WallView;
+}) {
   const selfies = new Map(
     submissions.filter((item) => item.questId === SELFIE.id).map((item) => [item.guestId, item.url]),
   );
   const posts = submissions
     .filter((item) => !item.hidden && item.questId !== SELFIE.id)
     .sort((a, b) => Number(b.id === postedId) - Number(a.id === postedId) || b.createdAt.localeCompare(a.createdAt));
-  const selected = posts.find((post) => post.id === selectedId);
 
-  useEffect(() => {
-    const dialog = viewer.current;
-    if (selected && dialog && !dialog.open) dialog.showModal();
-    if (!selected && dialog?.open) dialog.close();
-  }, [selected]);
+  function renderPost(post: Submission, active: boolean) {
+    const selfie = selfies.get(post.guestId);
+    return (
+      <>
+        <div className="relative overflow-hidden">
+          {post.kind === "video" ? (
+            <WallVideo key={post.createdAt} post={post} active={active} />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="block aspect-[4/5] w-full object-cover" src={post.url} alt={post.prompt || `Photo by ${post.guestName}`} loading={active ? "lazy" : "eager"} draggable={false} decoding="async" />
+          )}
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-2 bg-gradient-to-b from-black/80 via-black/55 to-transparent px-3 pt-3 pb-6 text-white">
+            <Avatar className="shrink-0 ring-1 ring-white/70">
+              {selfie ? <AvatarImage src={selfie} alt="" /> : null}
+              <AvatarFallback>{post.guestName.slice(0, 1)}</AvatarFallback>
+            </Avatar>
+            <p className="text-sm font-semibold break-words">{post.guestName}</p>
+          </div>
+        </div>
+        <p className="grid min-h-13 place-items-center px-2 pt-2.5 text-center text-[1.65rem] leading-none text-primary wrap-anywhere" style={captionFont.style}>{post.prompt}</p>
+      </>
+    );
+  }
 
   return (
-    <section aria-label="Wall" className="w-full">
+    <section aria-label="Wall" className={view === "stack" && posts.length ? "grid min-h-full w-full place-items-center" : "w-full"}>
       {posts.length === 0 ? (
         <div className="grid justify-items-center gap-3 px-5 py-16 text-center text-muted-foreground">
           <Images aria-hidden="true" className="size-8 text-primary" />
           <p>Shared photos and clips will appear here.</p>
         </div>
       ) : (
-        <ul className="flex flex-col px-6 pt-4 pb-10">
-          {posts.map((post, index) => {
-            const selfie = selfies.get(post.guestId);
-            return (
+        view === "stack" ? (
+          <PolaroidStack key={postedId} posts={posts} renderPost={renderPost} />
+        ) : (
+          <ul className="flex flex-col px-6 pt-4 pb-10">
+            {posts.map((post, index) => (
               <GalleryPrint key={post.id} id={post.id} index={index}>
-                <div className="relative overflow-hidden">
-                  {post.kind === "video" ? (
-                    <WallVideo key={post.createdAt} post={post} />
-                  ) : (
-                    <button type="button" className="block w-full bg-card" onClick={() => setSelectedId(post.id)} aria-label={`Open photo by ${post.guestName}`}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img className="block aspect-[4/5] w-full object-cover" src={post.url} alt={post.prompt || `Photo by ${post.guestName}`} loading="lazy" decoding="async" />
-                    </button>
-                  )}
-                  <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-2 bg-gradient-to-b from-black/80 via-black/55 to-transparent px-3 pt-3 pb-6 text-white">
-                    <Avatar className="shrink-0 ring-1 ring-white/70">
-                      {selfie ? <AvatarImage src={selfie} alt="" /> : null}
-                      <AvatarFallback>{post.guestName.slice(0, 1)}</AvatarFallback>
-                    </Avatar>
-                    <p className="text-sm font-semibold break-words">{post.guestName}</p>
-                  </div>
-                </div>
-                <p className="grid min-h-13 place-items-center px-2 pt-2.5 text-center text-[1.65rem] leading-none text-primary wrap-anywhere" style={captionFont.style}>{post.prompt}</p>
+                {renderPost(post, true)}
               </GalleryPrint>
-            );
-          })}
-        </ul>
+            ))}
+          </ul>
+        )
       )}
-      <dialog ref={viewer} aria-label="Full-size photo" onClose={() => setSelectedId(null)} className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none bg-black p-5 text-white backdrop:bg-black">
-        {selected ? (
-          <div className="flex h-full flex-col gap-3">
-            <div className="flex items-center justify-between gap-3">
-              <p className="font-semibold">{selected.guestName}</p>
-              <button type="button" aria-label="Close photo" className="grid size-11 shrink-0 place-items-center rounded-full bg-white/15" onClick={() => viewer.current?.close()}>
-                <X aria-hidden="true" />
-              </button>
-            </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="min-h-0 w-full flex-1 object-contain" src={selected.url} alt={selected.prompt || `Photo by ${selected.guestName}`} />
-            {selected.prompt ? <p className="pb-[env(safe-area-inset-bottom)] text-center text-sm break-words">{selected.prompt}</p> : null}
-          </div>
-        ) : null}
-      </dialog>
     </section>
   );
 }

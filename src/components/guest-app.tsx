@@ -6,7 +6,7 @@ import { ArrowRightIcon, Camera } from "lucide-react";
 import { CaptureStage } from "@/components/capture-stage";
 import { EventHome } from "@/components/event-home";
 import { GuestQuests } from "@/components/guest-quests";
-import { GuestGallery } from "@/components/guest-gallery";
+import { GuestGallery, type WallView } from "@/components/guest-gallery";
 import { GuestNav, type GuestTab } from "@/components/guest-nav";
 import { GuestProfile } from "@/components/guest-profile";
 import { WeddingHero, WeddingMonogram } from "@/components/wedding-masthead";
@@ -34,6 +34,7 @@ export function GuestApp() {
   const [savingName, setSavingName] = useState(false);
   const [atHome, setAtHome] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
+  const [wallView, setWallView] = useState<WallView>("feed");
   const [tab, setTab] = useState<GuestTab>("event");
 
   const [camera, setCamera] = useState<Quest | null>(null);
@@ -53,7 +54,7 @@ export function GuestApp() {
     function updateTab() {
       if (request !== tabRequest.current) return;
       if (tab === "wall") {
-        galleryScroll.current = guestScroll.current?.scrollTop ?? 0;
+        if (wallView === "feed") galleryScroll.current = guestScroll.current?.scrollTop ?? 0;
         setPostedId(null);
       }
       setTab(next);
@@ -79,8 +80,8 @@ export function GuestApp() {
   }
 
   useLayoutEffect(() => {
-    if (guestScroll.current) guestScroll.current.scrollTop = tab === "wall" ? galleryScroll.current : 0;
-  }, [tab, camera]);
+    if (guestScroll.current) guestScroll.current.scrollTop = tab === "wall" && wallView === "feed" ? galleryScroll.current : 0;
+  }, [tab, camera, wallView]);
 
   const guestShell = useRef<HTMLElement>(null);
 
@@ -459,13 +460,35 @@ export function GuestApp() {
           <EventHome profile={profile} onOpenCamera={openWallCamera} />
         ) : (
           <>
-            <header className="flex shrink-0 items-center justify-between px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
+            <header className="flex shrink-0 items-center gap-2 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
               <h1 className="font-script text-5xl leading-tight text-primary">{tab === "quest" ? "Quest" : "Wall"}</h1>
+              {tab === "wall" && (
+                <div className="flex gap-0.5 rounded-full bg-secondary p-0.5" role="group" aria-label="Wall layout">
+                  {(["feed", "stack"] as const).map((view) => (
+                    <button
+                      key={view}
+                      type="button"
+                      aria-pressed={wallView === view}
+                      onClick={() => {
+                        if (view === wallView) return;
+                        if (wallView === "feed") galleryScroll.current = guestScroll.current?.scrollTop ?? 0;
+                        setWallView(view);
+                      }}
+                      className={cn(
+                        "min-h-11 rounded-full px-2.5 text-xs font-medium capitalize focus-visible:outline-2",
+                        wallView === view ? "bg-primary text-primary-foreground" : "text-primary",
+                      )}
+                    >
+                      {view}
+                    </button>
+                  ))}
+                </div>
+              )}
               {tab === "wall" && (
                 <button
                   type="button"
                   aria-label="Open camera"
-                  className="grid size-11 place-items-center rounded-full bg-secondary text-primary focus-visible:outline-2"
+                  className="ml-auto grid size-11 shrink-0 place-items-center rounded-full bg-secondary text-primary focus-visible:outline-2"
                   onClick={openWallCamera}
                 >
                   <Camera aria-hidden="true" className="size-5" />
@@ -478,7 +501,7 @@ export function GuestApp() {
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
             >
               {tab === "wall" ? (
-                <GuestGallery submissions={state.submissions} postedId={postedId} />
+                <GuestGallery submissions={state.submissions} postedId={postedId} view={wallView} />
               ) : (
                 <>
                   {questPosted && (
