@@ -523,7 +523,10 @@ export function CaptureStage({
       <div className={cn(
         "overflow-hidden bg-black",
         photoOnly ? "absolute inset-0" : "relative",
-      )} data-guest-camera-frame={photoOnly ? undefined : ""} style={photoOnly ? undefined : guestCardViewport}>
+      )} data-guest-camera-frame={photoOnly ? undefined : ""} style={photoOnly ? undefined : {
+        ...guestCardViewport,
+        placeSelf: "start center",
+      }}>
         <video
           ref={videoRef}
           data-capture-review={reviewing && mediaKind === "video" ? "" : undefined}

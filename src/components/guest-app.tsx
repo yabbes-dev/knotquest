@@ -98,7 +98,7 @@ export function GuestApp() {
   useEffect(() => {
     const viewport = window.visualViewport;
     const shell = guestShell.current;
-    if (tab === "wall" || !viewport || !shell) return;
+    if ((tab === "wall" && !camera) || !viewport || !shell) return;
     function resize() {
       if (viewport && shell && viewport.scale === 1) {
         shell.style.setProperty("--capture-height", `${viewport.height}px`);
@@ -436,7 +436,7 @@ export function GuestApp() {
   return (
     <main ref={guestShell} className={cn(
       "relative mx-auto flex w-full max-w-md flex-col overflow-hidden bg-background pb-[env(safe-area-inset-bottom)]",
-      tab === "wall" ? "h-dvh" : "h-[var(--capture-height,100dvh)]",
+      tab === "wall" && !camera ? "h-dvh" : "h-[var(--capture-height,100dvh)]",
     )}>
       <div data-guest-tab-panel className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {camera ? (

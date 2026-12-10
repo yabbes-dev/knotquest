@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Images, X } from "lucide-react";
+import { Images, Pause, Play, X } from "lucide-react";
 import { captionFont } from "@/lib/caption-font";
 import { gsap, motionAllowed, useGSAP } from "@/lib/guest-motion";
 import { SELFIE } from "@/content/event";
@@ -73,6 +73,64 @@ function GalleryPrint({ id, index, children }: { id: string; index: number; chil
   );
 }
 
+function WallVideo({ post }: { post: Submission }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const manuallyPaused = useRef(false);
+  const [playing, setPlaying] = useState(false);
+
+  useEffect(() => {
+    const element = video.current;
+    if (!element || !("IntersectionObserver" in window)) return;
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.intersectionRatio < 0.5) {
+        element.pause();
+      } else if (!manuallyPaused.current) {
+        void element.play().catch(() => undefined);
+      }
+    }, { threshold: 0.5 });
+
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      element.pause();
+    };
+  }, []);
+
+  function togglePlayback() {
+    const element = video.current;
+    if (!element) return;
+    manuallyPaused.current = !element.paused;
+    if (manuallyPaused.current) element.pause();
+    else void element.play().catch(() => undefined);
+  }
+
+  return (
+    <div className="relative">
+      <video
+        ref={video}
+        className="block aspect-[4/5] w-full bg-black object-cover"
+        src={post.url}
+        muted
+        playsInline
+        preload="none"
+        aria-label={post.prompt || `Video by ${post.guestName}`}
+        onPlaying={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+      />
+      <button
+        type="button"
+        aria-label={playing ? "Pause video" : "Play video"}
+        onClick={togglePlayback}
+        className="absolute top-1/2 left-1/2 grid size-12 -translate-1/2 place-items-center rounded-full bg-black/60 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      >
+        {playing ? <Pause aria-hidden="true" className="size-5 fill-current" /> : <Play aria-hidden="true" className="size-5 fill-current" />}
+      </button>
+    </div>
+  );
+}
+
 export function GuestGallery({ submissions, postedId }: { submissions: Submission[]; postedId: string | null }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const viewer = useRef<HTMLDialogElement>(null);
@@ -105,7 +163,7 @@ export function GuestGallery({ submissions, postedId }: { submissions: Submissio
               <GalleryPrint key={post.id} id={post.id} index={index}>
                 <div className="relative overflow-hidden">
                   {post.kind === "video" ? (
-                    <video className="block aspect-[4/5] w-full bg-black object-contain" src={post.url} controls playsInline preload="none" aria-label={post.prompt || `Video by ${post.guestName}`} />
+                    <WallVideo key={post.createdAt} post={post} />
                   ) : (
                     <button type="button" className="block w-full bg-card" onClick={() => setSelectedId(post.id)} aria-label={`Open photo by ${post.guestName}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
