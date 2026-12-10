@@ -105,9 +105,9 @@ export function EventHome({ profile, onOpenCamera }: { profile: ReactNode; onOpe
                 type="button"
                 onClick={onOpenCamera}
                 tabIndex={showingSchedule ? -1 : undefined}
-                className="mt-3 min-h-11 rounded-md border border-white/60 bg-black/30 px-4 text-sm font-medium text-white hover:bg-black/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="mt-3 min-h-11 rounded-md border border-white/60 bg-black/40 px-4 text-sm font-medium text-white hover:bg-black/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
-                Open camera
+                Click a picture
               </button>
             </WeddingHero>
             <div

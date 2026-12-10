@@ -91,7 +91,7 @@ export function GuestGallery({ submissions, postedId }: { submissions: Submissio
   }, [selected]);
 
   return (
-    <section aria-label="Gallery" className="w-full">
+    <section aria-label="Wall" className="w-full">
       {posts.length === 0 ? (
         <div className="grid justify-items-center gap-3 px-5 py-16 text-center text-muted-foreground">
           <Images aria-hidden="true" className="size-8 text-primary" />

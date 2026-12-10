@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { LoaderCircle, Send, SwitchCamera, Video, X } from "lucide-react";
-import { QUEST_ART, QUESTS, type Quest } from "@/content/event";
+import { useEffect, useRef, useState } from "react";
+import { LoaderCircle, Send, SwitchCamera, X } from "lucide-react";
+import { type Quest } from "@/content/event";
 import { captionFont } from "@/lib/caption-font";
 import { guestCardStage, guestCardViewport } from "@/lib/guest-card-layout";
 import { gsap, motionAllowed, useGSAP } from "@/lib/guest-motion";
@@ -12,46 +12,23 @@ import { cn } from "@/lib/utils";
 const HOLD_MS = 280;
 const MAX_SECONDS = 8;
 
-const LENSES: Quest[] = [
-  ...QUESTS.filter((quest) => quest.custom),
-  ...QUESTS.filter((quest) => !quest.custom),
-];
-
-const LENS_WIDTH = 72;
-const CENTER_START = LENSES.length * 3;
-const LOOPED_LENSES = Array.from({ length: 7 }, () => LENSES).flat();
-
-function lensIndex(position: number) {
-  return ((position % LENSES.length) + LENSES.length) % LENSES.length;
-}
-
-export type CaptureDraft = { blob: Blob; kind: "photo" | "video"; lens: number; caption: string };
-
 type Stage = "starting" | "live" | "recording" | "review" | "sending";
 
 export function CaptureStage({
   guestId,
-  doneIds = [],
   onSaved,
   facing = "environment",
-  only,
+  quest,
   photoOnly = false,
   onClose,
-  draft,
-  cameraPoster = false,
-  onDraftChange,
   onSendingChange,
 }: {
   guestId: string;
-  doneIds?: string[];
   onSaved: (submission: Submission) => void;
   facing?: "user" | "environment";
-  only?: Quest;
+  quest: Quest;
   photoOnly?: boolean;
-  onClose?: () => void;
-  draft?: CaptureDraft | null;
-  cameraPoster?: boolean;
-  onDraftChange?: (draft: CaptureDraft | null) => void;
+  onClose: () => void;
   onSendingChange?: (sending: boolean) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -62,62 +39,36 @@ export function CaptureStage({
   const recorderRef = useRef<MediaRecorder | null>(null);
   const limitRef = useRef<number | null>(null);
   const holdTimer = useRef<number | null>(null);
-  const blobRef = useRef<Blob | null>(draft?.blob ?? null);
+  const blobRef = useRef<Blob | null>(null);
   const held = useRef(false);
   const modeRef = useRef<"idle" | "recording">("idle");
   const stageRef = useRef<Stage>("starting");
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const selectedLensRef = useRef(draft?.lens ?? 0);
-  const recenterTimer = useRef<number | null>(null);
-  const swipeRef = useRef<{ x: number; y: number } | null>(null);
-
-  const [stage, setStage] = useState<Stage>(draft ? "review" : "starting");
-  const [position, setPosition] = useState(CENTER_START + (draft?.lens ?? 0));
-  const selected = lensIndex(position);
+  const [stage, setStage] = useState<Stage>("starting");
   const [error, setError] = useState<string | null>(null);
-  const [previewBlob, setPreviewBlob] = useState<Blob | null>(draft?.blob ?? null);
+  const [previewBlob, setPreviewBlob] = useState<Blob | null>(null);
   const [reviewUrl, setReviewUrl] = useState<string | null>(null);
-  const [mediaKind, setMediaKind] = useState<"photo" | "video" | null>(draft?.kind ?? null);
-  const [caption, setCaption] = useState(draft?.caption ?? "");
+  const [mediaKind, setMediaKind] = useState<"photo" | "video" | null>(null);
+  const [caption, setCaption] = useState("");
   const [progress, setProgress] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [canFlipCamera, setCanFlipCamera] = useState(false);
   const [activeFacing, setActiveFacing] = useState(facing);
 
-  const quest = only ?? LENSES[selected] ?? LENSES[0];
   const reviewing = stage === "review" || stage === "sending";
 
   useGSAP(() => {
-    const root = captureRoot.current;
-    if (!root || only || reviewing || !window.matchMedia(motionAllowed).matches) return;
-    const prompt = root.querySelector("[data-capture-prompt]");
-    const icon = root.querySelector('[aria-current="true"] img');
-    if (prompt) gsap.fromTo(prompt, { opacity: 0.3 }, { opacity: 1, duration: 0.2 });
-    if (icon) gsap.fromTo(icon, { scale: 0.9 }, { scale: 1, duration: 0.28, ease: "back.out(1.7)" });
-  }, { scope: captureRoot, dependencies: [selected, reviewing, only], revertOnUpdate: true });
-
-  useGSAP(() => {
-    if (only || !reviewing || !reviewUrl || !window.matchMedia(motionAllowed).matches) return;
+    if (photoOnly || !reviewing || !reviewUrl || !window.matchMedia(motionAllowed).matches) return;
     const captionInput = captureRoot.current?.querySelector("[data-capture-caption]");
     const timeline = gsap.timeline({ defaults: { ease: "power2.out" } });
     timeline
       .fromTo("[data-capture-review]", { opacity: 0.55 }, { opacity: 1, duration: 0.24 })
       .fromTo("[data-capture-send]", { scale: 0.78 }, { scale: 1, duration: 0.24 }, 0);
     if (captionInput) timeline.fromTo(captionInput, { opacity: 0.5 }, { opacity: 1, duration: 0.2 }, 0.06);
-  }, { scope: captureRoot, dependencies: [reviewing, reviewUrl, only], revertOnUpdate: true });
+  }, { scope: captureRoot, dependencies: [reviewing, reviewUrl, photoOnly], revertOnUpdate: true });
 
   useEffect(() => {
     stageRef.current = stage;
   }, [stage]);
-
-  useLayoutEffect(() => {
-    const strip = scrollerRef.current;
-    if (reviewing || !strip) return;
-    strip.scrollLeft = (CENTER_START + selectedLensRef.current) * LENS_WIDTH;
-    return () => {
-      if (recenterTimer.current !== null) window.clearTimeout(recenterTimer.current);
-    };
-  }, [reviewing]);
 
   function stopStream() {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -259,7 +210,6 @@ export function CaptureStage({
     if (element) element.srcObject = null;
     stopStream();
     setPreviewBlob(blob);
-    onDraftChange?.({ blob, kind, lens: selected, caption });
     setProgress(0);
     setStage("review");
   }
@@ -376,7 +326,6 @@ export function CaptureStage({
     setPreviewBlob(null);
     setReviewUrl(null);
     setCaption("");
-    onDraftChange?.(null);
     blobRef.current = null;
     setMediaKind(null);
     setError(null);
@@ -387,7 +336,7 @@ export function CaptureStage({
 
   async function send() {
     const blob = blobRef.current;
-    if (!blob || !quest) return;
+    if (!blob) return;
     const line = caption.trim().replace(/\s+/g, " ");
     if (quest.custom && !line) {
       setError("Add a caption.");
@@ -413,7 +362,6 @@ export function CaptureStage({
       }
       const submission = (await response.json()) as Submission;
       setCaption("");
-      onDraftChange?.(null);
       onSaved(submission);
     } catch {
       setError("That didn't send. The wifi may be busy. Try again.");
@@ -423,33 +371,6 @@ export function CaptureStage({
     }
   }
 
-  function choose(next: number) {
-    const strip = scrollerRef.current;
-    if (!strip) return;
-    strip.scrollTo({
-      left: next * LENS_WIDTH,
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-    });
-  }
-
-  function onStripScroll() {
-    const strip = scrollerRef.current;
-    if (!strip) return;
-    const nearest = Math.round(strip.scrollLeft / LENS_WIDTH);
-    selectedLensRef.current = lensIndex(nearest);
-    setPosition(nearest);
-
-    if (recenterTimer.current !== null) window.clearTimeout(recenterTimer.current);
-    recenterTimer.current = window.setTimeout(() => {
-      recenterTimer.current = null;
-      const centered = CENTER_START + selectedLensRef.current;
-      if (nearest !== centered) {
-        strip.scrollLeft = centered * LENS_WIDTH;
-        setPosition(centered);
-      }
-    }, 180);
-  }
-
   const photoReview = reviewing && mediaKind === "photo" && reviewUrl;
   const sendDisabled = stage === "sending" || (quest.custom && !caption.trim());
 
@@ -457,7 +378,7 @@ export function CaptureStage({
     <div
       className={cn(
         "grid grid-cols-[1fr_auto_1fr] items-center px-4 pb-4",
-        only ? "pt-2" : "pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/60 to-transparent pt-6",
+        photoOnly ? "pt-2" : "pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/60 to-transparent pt-6",
       )}
       onPointerDown={(event) => event.stopPropagation()}
     >
@@ -472,25 +393,16 @@ export function CaptureStage({
           >
             <X />
           </button>
-        ) : onClose ? (
+        ) : (
           <button
             type="button"
             className="pointer-events-auto flex size-11 items-center justify-center rounded-full bg-black/55 text-white"
             onClick={onClose}
-            aria-label="Back"
+            aria-label="Close camera"
           >
             <X />
           </button>
-        ) : !only && !photoOnly && stage === "live" ? (
-          <button
-            type="button"
-            className="pointer-events-auto flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-lg bg-black/70 px-2 text-[0.6875rem] font-semibold text-white"
-            onClick={startRecording}
-          >
-            <Video aria-hidden="true" className="size-4" />
-            Video
-          </button>
-        ) : null}
+        )}
       </div>
       <button
         type="button"
@@ -499,7 +411,7 @@ export function CaptureStage({
           stage === "recording" && "border-primary/25 bg-primary text-primary-foreground shadow-none active:enabled:translate-y-0 active:enabled:shadow-none",
         )}
         disabled={stage === "starting" || stage === "sending" || (reviewing && sendDisabled)}
-        aria-label={reviewing ? "Post to gallery" : stage === "recording" ? "Stop recording" : "Take photo"}
+        aria-label={reviewing ? "Post to Wall" : stage === "recording" ? "Stop recording" : "Take photo"}
         onPointerDown={reviewing || photoOnly ? undefined : onShutterDown}
         onPointerUp={reviewing ? undefined : onShutterUp}
         onPointerCancel={reviewing ? undefined : onShutterUp}
@@ -542,17 +454,21 @@ export function CaptureStage({
   return (
     <div
       ref={captureRoot}
-      className={cn("relative min-h-0 flex-1", only ? "bg-black text-white" : "bg-background text-foreground")}
-      style={only ? undefined : { ...guestCardStage, paddingTop: 0 }}
+      className={cn("relative min-h-0 flex-1", photoOnly ? "bg-black text-white" : "bg-background text-foreground")}
+      style={photoOnly ? undefined : {
+        ...guestCardStage,
+        gridTemplateRows: "minmax(0, 1fr) auto",
+        paddingTop: "max(1rem, env(safe-area-inset-top))",
+        paddingBottom: "1rem",
+      }}
     >
       <div className={cn(
         "overflow-hidden bg-black",
-        only ? "absolute inset-0" : "relative",
-      )} data-guest-camera-frame={only ? undefined : ""} style={only ? undefined : guestCardViewport}>
+        photoOnly ? "absolute inset-0" : "relative",
+      )} data-guest-camera-frame={photoOnly ? undefined : ""} style={photoOnly ? undefined : guestCardViewport}>
         <video
           ref={videoRef}
           data-capture-review={reviewing && mediaKind === "video" ? "" : undefined}
-          poster={cameraPoster && stage === "starting" && !error ? "/illustrations/wedding-pavilion.jpg" : undefined}
           className={cn("absolute inset-0 size-full object-cover", reviewing && "object-contain", photoReview && "hidden")}
           autoPlay
           muted
@@ -564,23 +480,7 @@ export function CaptureStage({
           // eslint-disable-next-line @next/next/no-img-element
           <img data-capture-review className="absolute inset-0 size-full object-contain" src={reviewUrl} alt="" />
         ) : null}
-        <div
-          className="absolute inset-0 z-[1] touch-pan-y"
-          onPointerDown={(event) => {
-            if (only || reviewing || stage === "recording") return;
-            swipeRef.current = { x: event.clientX, y: event.clientY };
-          }}
-          onPointerUp={(event) => {
-            const start = swipeRef.current;
-            swipeRef.current = null;
-            if (!start || only || reviewing || stage === "recording") return;
-            const dx = event.clientX - start.x;
-            const dy = event.clientY - start.y;
-            if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
-            choose(position + (dx < 0 ? 1 : -1));
-          }}
-        />
-        {!only && (!reviewing || !quest.custom) ? (
+        {!photoOnly && (!reviewing || !quest.custom) ? (
           <p
             data-capture-prompt
             className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-black/90 via-black/65 to-transparent px-3 pt-2 pb-5 text-center text-[1.65rem] leading-none text-white [text-shadow:0_1px_3px_#000]"
@@ -594,7 +494,7 @@ export function CaptureStage({
             Recording
           </p>
         ) : null}
-        {!only && stage === "starting" && !error ? (
+        {!photoOnly && stage === "starting" && !error ? (
           <div role="status" className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-white">
             <span className="flex items-center gap-2 rounded-full bg-black/65 px-4 py-2 text-sm">
               <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" />
@@ -602,7 +502,7 @@ export function CaptureStage({
             </span>
           </div>
         ) : null}
-        {!only && stage === "starting" && error ? (
+        {!photoOnly && stage === "starting" && error ? (
           <div className="absolute inset-x-4 top-1/2 z-10 -translate-y-1/2 text-center text-sm text-white">
             <p role="alert">{error}</p>
             <button type="button" className="mt-1 min-h-11 rounded-full bg-white px-4 text-black" onClick={() => setAttempt((value) => value + 1)}>
@@ -610,16 +510,16 @@ export function CaptureStage({
             </button>
           </div>
         ) : null}
-        {only ? null : cameraControls}
+        {photoOnly ? null : cameraControls}
       </div>
       <div className={cn(
-        only
+        photoOnly
           ? "absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black via-black/70 to-transparent pt-16"
           : "w-full shrink-0 pt-2",
       )}>
         {stage === "sending" ? <p role="status" className="pb-2 text-center text-sm">Posting…</p> : null}
-        {error && (only || stage !== "starting") ? <p role="alert" className={cn("px-6 pb-2 text-center text-sm", only ? "text-red-200" : "text-destructive")}>{error}</p> : null}
-        {only && stage === "starting" && error ? (
+        {error && (photoOnly || stage !== "starting") ? <p role="alert" className={cn("px-6 pb-2 text-center text-sm", photoOnly ? "text-red-200" : "text-destructive")}>{error}</p> : null}
+        {photoOnly && stage === "starting" && error ? (
           <div className="flex justify-center pb-3">
             <button type="button" className="text-sm underline" onClick={() => setAttempt((value) => value + 1)}>
               Try again
@@ -634,82 +534,23 @@ export function CaptureStage({
                 <input
                   data-capture-caption
                   value={caption}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setCaption(value);
-                    if (blobRef.current && mediaKind) {
-                      onDraftChange?.({ blob: blobRef.current, kind: mediaKind, lens: selected, caption: value });
-                    }
-                  }}
+                  onChange={(event) => setCaption(event.target.value)}
                   maxLength={80}
                   required
                   placeholder="Add a caption"
                   className="mt-1 min-h-11 w-full rounded-md border border-primary/35 bg-card px-3 text-base font-normal text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary"
                 />
               </label>
-            ) : only ? (
+            ) : photoOnly ? (
               <p className="text-center text-base">{quest.prompt}</p>
             ) : null}
           </div>
         ) : (
           <>
-            {only ? <p className="px-8 pb-1 text-center text-base font-medium">{quest.prompt}</p> : null}
-            {only && photoOnly ? (
-              <p className="px-8 pb-1 text-center text-xs text-white/70">Tap when you’re ready.</p>
-            ) : null}
-            {only ? null : (
-            <div
-              ref={scrollerRef}
-              onScroll={onStripScroll}
-              onKeyDown={(event) => {
-                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-                event.preventDefault();
-                choose(position + (event.key === "ArrowRight" ? 1 : -1));
-              }}
-              role="group"
-              aria-label="Capture filters"
-              tabIndex={0}
-              className="flex snap-x snap-mandatory items-center overflow-x-auto [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            >
-              <div className="w-[max(0px,calc(50%-36px))] shrink-0" />
-              {LOOPED_LENSES.map((lens, index) => {
-                const active = index === position;
-                const offset = index - position;
-                const accessible = offset >= -Math.floor((LENSES.length - 1) / 2) && offset <= Math.floor(LENSES.length / 2);
-                return (
-                  <button
-                    key={index}
-                    type="button"
-                    className="relative flex size-[72px] shrink-0 snap-center items-center justify-center"
-                    aria-label={lens.custom ? "Your own caption" : lens.prompt}
-                    aria-current={active ? "true" : undefined}
-                    aria-hidden={!accessible || undefined}
-                    tabIndex={-1}
-                    onClick={() => choose(index)}
-                  >
-                    <span
-                      className={cn(
-                        "relative block size-14 overflow-hidden rounded-full bg-[#F5F3EA] transition-transform",
-                        active ? "scale-110 ring-2 ring-primary/60" : "opacity-80",
-                      )}
-                    >
-                      {QUEST_ART[lens.id] ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img className="absolute inset-[18%] size-[64%] object-contain" src={QUEST_ART[lens.id]} alt="" />
-                      ) : null}
-                    </span>
-                    {doneIds.includes(lens.id) ? (
-                      <span className="absolute bottom-0.5 size-1.5 rounded-full bg-primary" />
-                    ) : null}
-                  </button>
-                );
-              })}
-              <div className="w-[max(0px,calc(50%-36px))] shrink-0" />
-            </div>
-            )}
+            {photoOnly ? <p className="px-8 pb-1 text-center text-base font-medium">{quest.prompt}</p> : null}
           </>
         )}
-        {only ? cameraControls : null}
+        {photoOnly ? cameraControls : null}
       </div>
     </div>
   );
