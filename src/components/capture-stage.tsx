@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { LoaderCircle, Send, SwitchCamera, X } from "lucide-react";
+import { FlipHorizontal2, LoaderCircle, Send, SwitchCamera, X } from "lucide-react";
 import { type Quest } from "@/content/event";
 import { captionFont } from "@/lib/caption-font";
 import { guestCardStage, guestCardViewport } from "@/lib/guest-card-layout";
@@ -53,6 +53,8 @@ export function CaptureStage({
   const [attempt, setAttempt] = useState(0);
   const [canFlipCamera, setCanFlipCamera] = useState(false);
   const [activeFacing, setActiveFacing] = useState(facing);
+  const [flipSelfie, setFlipSelfie] = useState(false);
+  const [flippingPhoto, setFlippingPhoto] = useState(false);
 
   const reviewing = stage === "review" || stage === "sending";
 
@@ -224,6 +226,9 @@ export function CaptureStage({
     canvas.height = Math.round(element.videoHeight * scale);
     const context = canvas.getContext("2d");
     if (!context) return;
+    if (activeFacing === "user" && flipSelfie) {
+      context.setTransform(-1, 0, 0, 1, canvas.width, 0);
+    }
     context.drawImage(element, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
     if (!blob) {
@@ -231,6 +236,32 @@ export function CaptureStage({
       return;
     }
     holdMedia(blob, "photo");
+  }
+
+  async function flipPhoto() {
+    if (!reviewUrl || flippingPhoto) return;
+    setFlippingPhoto(true);
+    setError(null);
+    try {
+      const image = new Image();
+      image.src = reviewUrl;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error();
+      context.setTransform(-1, 0, 0, 1, canvas.width, 0);
+      context.drawImage(image, 0, 0);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+      if (!blob) throw new Error();
+      blobRef.current = blob;
+      setPreviewBlob(blob);
+    } catch {
+      setError("Couldn't flip the photo. Try again.");
+    } finally {
+      setFlippingPhoto(false);
+    }
   }
 
   function stopRecording() {
@@ -372,7 +403,7 @@ export function CaptureStage({
   }
 
   const photoReview = reviewing && mediaKind === "photo" && reviewUrl;
-  const sendDisabled = stage === "sending" || (quest.custom && !caption.trim());
+  const sendDisabled = stage === "sending" || flippingPhoto || (quest.custom && !caption.trim());
 
   const cameraControls = (
     <div
@@ -388,7 +419,7 @@ export function CaptureStage({
             type="button"
             className="pointer-events-auto flex size-11 items-center justify-center rounded-full bg-black/55 text-white"
             onClick={discard}
-            disabled={stage === "sending"}
+            disabled={stage === "sending" || flippingPhoto}
             aria-label="Discard and retake"
           >
             <X />
@@ -438,15 +469,42 @@ export function CaptureStage({
           </span>
         ) : null}
       </button>
-      {stage === "live" && canFlipCamera ? (
+      {photoReview && activeFacing === "user" ? (
         <button
           type="button"
-          className="pointer-events-auto grid size-11 place-items-center justify-self-end rounded-full bg-black/55 text-white"
-          aria-label={activeFacing === "user" ? "Switch to rear camera" : "Switch to front camera"}
-          onClick={flipCamera}
+          className="pointer-events-auto grid size-11 place-items-center justify-self-end rounded-full bg-black/55 text-white disabled:opacity-50"
+          aria-label="Flip photo horizontally"
+          title="Flip photo"
+          disabled={stage === "sending" || flippingPhoto}
+          onClick={() => void flipPhoto()}
         >
-          <SwitchCamera className="size-5" aria-hidden="true" />
+          <FlipHorizontal2 aria-hidden="true" className="size-5" />
         </button>
+      ) : stage === "live" && (canFlipCamera || activeFacing === "user") ? (
+        <div className="flex flex-col gap-2 justify-self-end">
+          {activeFacing === "user" && (
+            <button
+              type="button"
+              className="pointer-events-auto grid size-11 place-items-center rounded-full bg-black/55 text-white"
+              aria-label="Flip selfie preview horizontally"
+              aria-pressed={flipSelfie}
+              title="Flip selfie preview"
+              onClick={() => setFlipSelfie(!flipSelfie)}
+            >
+              <FlipHorizontal2 aria-hidden="true" className="size-5" />
+            </button>
+          )}
+          {canFlipCamera && (
+            <button
+              type="button"
+              className="pointer-events-auto grid size-11 place-items-center justify-self-end rounded-full bg-black/55 text-white"
+              aria-label={activeFacing === "user" ? "Switch to rear camera" : "Switch to front camera"}
+              onClick={flipCamera}
+            >
+              <SwitchCamera className="size-5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
       ) : <span />}
     </div>
   );
@@ -469,7 +527,12 @@ export function CaptureStage({
         <video
           ref={videoRef}
           data-capture-review={reviewing && mediaKind === "video" ? "" : undefined}
-          className={cn("absolute inset-0 size-full object-cover", reviewing && "object-contain", photoReview && "hidden")}
+          className={cn(
+            "absolute inset-0 size-full object-cover",
+            reviewing && "object-contain",
+            photoReview && "hidden",
+            stage === "live" && activeFacing === "user" && flipSelfie && "-scale-x-100",
+          )}
           autoPlay
           muted
           playsInline
