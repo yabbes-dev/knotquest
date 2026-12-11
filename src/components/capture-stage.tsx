@@ -379,9 +379,18 @@ export function CaptureStage({
 
   const cameraControls = (
     <div
-      className="pointer-events-none mx-auto grid w-full max-w-md grid-cols-[1fr_auto_1fr] items-center px-4 pt-2"
+      className="pointer-events-none relative mx-auto grid w-full max-w-md grid-cols-[1fr_auto_1fr] items-center px-4 pt-2"
       onPointerDown={(event) => event.stopPropagation()}
     >
+      {!photoOnly && (!reviewing || !quest.custom) ? (
+        <p
+          data-capture-prompt
+          className="pointer-events-none absolute inset-x-0 bottom-[calc(100%+var(--capture-height,100dvh)*0.1)] z-10 bg-linear-to-b from-transparent via-black/55 to-transparent px-3 py-5 text-center text-[1.65rem] leading-none text-white [text-shadow:0_1px_3px_#000]"
+          style={captionFont.style}
+        >
+          {quest.custom ? "Add your own caption" : quest.prompt}
+        </p>
+      ) : null}
       <div className="justify-self-start">
         {reviewing ? (
           <button
@@ -477,15 +486,6 @@ export function CaptureStage({
         {photoReview ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img data-capture-review className="absolute inset-0 size-full object-contain" src={reviewUrl} alt="" />
-        ) : null}
-        {!photoOnly && (!reviewing || !quest.custom) ? (
-          <p
-            data-capture-prompt
-            className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-black/90 via-black/65 to-transparent px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-5 text-center text-[1.65rem] leading-none text-white [text-shadow:0_1px_3px_#000]"
-            style={captionFont.style}
-          >
-            {quest.custom ? "Add your own caption" : quest.prompt}
-          </p>
         ) : null}
         {stage === "recording" ? (
           <p role="status" className="pointer-events-none absolute inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-10 mx-auto w-fit rounded-full bg-black/75 px-3 py-1 text-xs font-medium text-white">

@@ -37,7 +37,6 @@ export function GuestApp() {
   const [tab, setTab] = useState<GuestTab>("event");
 
   const [camera, setCamera] = useState<Quest | null>(null);
-  const [questPosted, setQuestPosted] = useState(false);
   const [posting, setPosting] = useState(false);
   const [postedId, setPostedId] = useState<string | null>(null);
   const guestScroll = useRef<HTMLDivElement>(null);
@@ -222,7 +221,6 @@ export function GuestApp() {
     setLoggingIn(false);
     setTab("event");
     setPostedId(null);
-    setQuestPosted(false);
     setCamera(null);
     setError(null);
   }
@@ -447,7 +445,6 @@ export function GuestApp() {
               showPostedSubmission(submission);
               setPostedId(submission.id);
               if (guestScroll.current && tab === "wall") guestScroll.current.scrollTop = 0;
-              setQuestPosted(tab === "quest");
               setCamera(null);
               if (tab === "event") changeTab("wall");
             }}
@@ -456,7 +453,7 @@ export function GuestApp() {
           <EventHome profile={profile} onOpenCamera={openWallCamera} />
         ) : (
           <>
-            <header className="flex shrink-0 items-center gap-2 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
+            <header className="shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 text-center">
               <h1 className="font-script text-5xl leading-tight text-primary">{tab === "quest" ? "Quest" : "Wall"}</h1>
             </header>
             <div
@@ -466,18 +463,7 @@ export function GuestApp() {
               {tab === "wall" ? (
                 <GuestGallery submissions={state.submissions} postedId={postedId} view="stack" />
               ) : (
-                <>
-                  {questPosted && (
-                    <div className="mx-5 mb-3 flex items-center justify-between gap-2 rounded-xl bg-secondary px-3 text-sm text-primary">
-                      <p role="status">Quest complete</p>
-                      <Button variant="link" className="min-h-11" onClick={() => changeTab("wall")}>View on Wall</Button>
-                    </div>
-                  )}
-                  <GuestQuests mine={mine} onCapture={(quest) => {
-                    setQuestPosted(false);
-                    setCamera(quest);
-                  }} />
-                </>
+                <GuestQuests mine={mine} onCapture={setCamera} />
               )}
             </div>
             {tab === "wall" && (

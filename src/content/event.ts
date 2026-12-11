@@ -14,14 +14,14 @@ export const SELFIE: Quest = {
 };
 
 export const QUESTS: readonly Quest[] = [
-  { id: "instant-duet", prompt: "New friend, instant duet — Film yourselves singing together.", kind: "video" },
-  { id: "final-touch", prompt: "The final touch — Snap a hair fix or makeup touch-up.", kind: "photo" },
-  { id: "first-bite", prompt: "First bite, first reaction — Catch someone trying dinner.", kind: "photo" },
-  { id: "popcorn-catch", prompt: "Popcorn catch — Capture someone catching popcorn in their mouth.", kind: "photo" },
-  { id: "cheek-kiss", prompt: "A little cheek kiss — Snap a kiss on the cheek.", kind: "photo" },
-  { id: "childhood-pose", prompt: "Same pose, years later — Recreate a childhood pose with a sibling or cousin.", kind: "photo" },
-  { id: "dance-move", prompt: "Show me your move — Film someone teaching you their signature dance move.", kind: "video" },
-  { id: "matching-outfits", prompt: "Twins by accident — Snap two guests who accidentally matched outfits.", kind: "photo" },
+  { id: "instant-duet", prompt: "Film a duet with a new friend", kind: "video" },
+  { id: "final-touch", prompt: "Snap a hair or makeup touch-up", kind: "photo" },
+  { id: "first-bite", prompt: "Snap someone’s first bite", kind: "photo" },
+  { id: "popcorn-catch", prompt: "Snap a popcorn mouth catch", kind: "photo" },
+  { id: "cheek-kiss", prompt: "Snap a kiss on the cheek", kind: "photo" },
+  { id: "childhood-pose", prompt: "Recreate a childhood pose", kind: "photo" },
+  { id: "dance-move", prompt: "Film a guest teaching you a dance move", kind: "video" },
+  { id: "matching-outfits", prompt: "Snap two guests who dressed alike", kind: "photo" },
   { id: "custom", prompt: "Your own", kind: "photo", custom: true },
 ];
 

@@ -16,3 +16,5 @@ export const guestCardViewport: CSSProperties = {
   minHeight: 0,
   borderRadius: "1.25rem",
 };
+
+export const polaroidMaxWidth = "max-w-[min(18rem,51dvh)]";

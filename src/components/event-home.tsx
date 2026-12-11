@@ -1,8 +1,11 @@
 import { useRef, useState, type ReactNode } from "react";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { WeddingHero } from "@/components/wedding-masthead";
 import { guestCardStage, guestCardViewport } from "@/lib/guest-card-layout";
-import { motionAllowed } from "@/lib/guest-motion";
+import { gsap, motionAllowed, useGSAP } from "@/lib/guest-motion";
+
+gsap.registerPlugin(ScrollTrigger);
 
 export function EventHome({ profile, onOpenCamera }: { profile: ReactNode; onOpenCamera: () => void }) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -10,28 +13,54 @@ export function EventHome({ profile, onOpenCamera }: { profile: ReactNode; onOpe
   const invitation = useRef<HTMLDivElement>(null);
   const [showingSchedule, setShowingSchedule] = useState(false);
 
+  useGSAP(() => {
+    const element = scroller.current;
+    const scheduleCard = schedule.current;
+    const invitationCard = invitation.current;
+    if (!element || !scheduleCard || !invitationCard) return;
+
+    const media = gsap.matchMedia();
+    media.add({ all: "all", motion: motionAllowed }, (context) => {
+      const animated = context.conditions?.motion;
+      let visible = false;
+      const timeline = gsap.timeline({
+        scrollTrigger: {
+          scroller: element,
+          start: 0,
+          end: () => Math.max(1, element.scrollHeight - element.clientHeight),
+          scrub: animated ? 0.16 : true,
+        },
+        onUpdate() {
+          const next = timeline.progress() >= 0.5;
+          if (next === visible) return;
+          visible = next;
+          setShowingSchedule(next);
+        },
+      });
+      timeline.fromTo(scheduleCard, { yPercent: 100, y: "5.5rem" }, {
+        yPercent: 0,
+        y: "0rem",
+        duration: 1,
+        ease: animated ? "none" : (progress: number) => Number(progress >= 0.5),
+      });
+      if (animated) {
+        timeline.fromTo(invitationCard, { scale: 1, filter: "blur(0px)" }, {
+          scale: 0.9,
+          filter: "blur(8px)",
+          duration: 1,
+          ease: "none",
+        }, 0);
+      }
+
+      const observer = new ResizeObserver(() => timeline.scrollTrigger?.refresh());
+      observer.observe(element);
+      return () => observer.disconnect();
+    });
+    return () => media.revert();
+  }, { scope: scroller });
+
   return (
-    <div
-      ref={scroller}
-      className="h-full overflow-y-auto overscroll-none [scrollbar-width:none]"
-      onScroll={(event) => {
-        const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
-        const distance = Math.max(1, scrollHeight - clientHeight);
-        const progress = distance - scrollTop <= 1 ? 1 : Math.max(0, scrollTop / distance);
-        const visible = progress >= 0.5;
-        const animated = window.matchMedia(motionAllowed).matches;
-        const remaining = animated ? 1 - progress : visible ? 0 : 1;
-        if (schedule.current) {
-          schedule.current.style.translate = `0 calc(${remaining * 100}% + ${remaining * 5.5}rem)`;
-        }
-        if (invitation.current) {
-          const retreat = animated ? progress : 0;
-          invitation.current.style.scale = String(1 - retreat * 0.1);
-          invitation.current.style.setProperty("--invitation-blur", `${retreat * 8}px`);
-        }
-        setShowingSchedule(visible);
-      }}
-    >
+    <div ref={scroller} className="h-full overflow-y-auto overscroll-none [scrollbar-width:none]">
       <div className="sticky top-0 isolate h-full w-full overflow-clip" style={guestCardStage}>
         <div className="absolute top-[calc(max(1.5rem,env(safe-area-inset-top))+0.75rem)] right-9 z-20">
           {profile}
@@ -49,17 +78,13 @@ export function EventHome({ profile, onOpenCamera }: { profile: ReactNode; onOpe
                 Click a picture
               </button>
             </WeddingHero>
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0"
-              style={{ backdropFilter: "blur(var(--invitation-blur, 0px))" }}
-            />
+
           </div>
           <section
             ref={schedule}
             id="event-schedule"
             className="wedding-hero wedding-hero--tall inset-0 rounded-[inherit] after:hidden"
-            style={{ position: "absolute", translate: "0 calc(100% + 5.5rem)", padding: "clamp(0.5rem, 3dvh, 1.5rem) 0.75rem" }}
+            style={{ position: "absolute", transform: "translateY(calc(100% + 5.5rem))", padding: "clamp(0.5rem, 3dvh, 1.5rem) 0.75rem" }}
             aria-labelledby="event-schedule-title"
           >
             <div className="w-full max-w-56">

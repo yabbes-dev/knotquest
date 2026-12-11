@@ -1,11 +1,17 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Camera, Check, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { QUEST_ART, QUESTS, type Quest } from "@/content/event";
+import { QUESTS, type Quest } from "@/content/event";
+import { polaroidMaxWidth } from "@/lib/guest-card-layout";
 import { captionFont } from "@/lib/caption-font";
 import type { Submission } from "@/lib/types";
+
+const placements = [
+  [-5, 0, 3], [2, -2, 15], [6, 2, 8], [3, 0, 0],
+  [-2, -2, 12], [-6, 2, 2], [4, 2, 0], [-4, -2, 9],
+];
 
 export function GuestQuests({ mine, onCapture }: {
   mine: ReadonlyMap<string, Submission>;
@@ -14,16 +20,25 @@ export function GuestQuests({ mine, onCapture }: {
   const dialog = useRef<HTMLDialogElement>(null);
   const [selected, setSelected] = useState<Quest | null>(null);
   const preview = selected && mine.get(selected.id);
+  const previewTilt = placements[QUESTS.findIndex((quest) => quest.id === selected?.id)]?.[0] ?? 0;
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (preview && element && !element.open) element.showModal();
+    if (!preview && element?.open) element.close();
+  }, [preview]);
 
   return (
     <>
-      <ul className="grid gap-3 px-5 pt-1 pb-6">
-        {QUESTS.filter((quest) => !quest.custom).map((quest) => {
+      <ul className="grid grid-cols-2 gap-x-5 gap-y-5 px-5 pt-5 pb-8">
+        {QUESTS.filter((quest) => !quest.custom).map((quest, index) => {
           const post = mine.get(quest.id);
+          const [tilt, x, spacing] = placements[index % placements.length];
           return (
-            <li key={quest.id}>
+            <li key={quest.id} className="min-w-0" style={{ paddingTop: spacing, translate: `${x}px 0` }}>
               <button
                 type="button"
+                aria-label={post ? `${quest.prompt}, done` : undefined}
                 aria-haspopup={post ? "dialog" : undefined}
                 onClick={() => {
                   if (!post) {
@@ -31,30 +46,30 @@ export function GuestQuests({ mine, onCapture }: {
                     return;
                   }
                   setSelected(quest);
-                  dialog.current?.showModal();
                 }}
-                className="flex min-h-24 w-full items-center gap-4 rounded-2xl bg-card p-3 text-left shadow-sm ring-1 ring-border focus-visible:outline-2"
+                className="group flex w-full origin-top flex-col text-center focus-visible:outline-2 focus-visible:outline-offset-4"
+                style={{ rotate: `${tilt}deg` }}
               >
-                <span className="relative grid size-18 shrink-0 place-items-center overflow-hidden rounded-xl bg-secondary">
-                  {post?.kind === "video" ? (
-                    <>
-                      <video aria-hidden="true" className="pointer-events-none absolute inset-0 size-full object-cover" src={post.url + "#t=0.1"} muted playsInline preload="metadata" />
-                      <Play aria-hidden="true" className="z-10 size-7 rounded-full bg-black/60 p-1.5 text-white" />
-                    </>
-                  ) : (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img alt="" className={post ? "size-full object-cover" : "size-9 object-contain"} src={post?.url ?? QUEST_ART[quest.id]} loading="lazy" />
-                  )}
+                <span className="block w-full bg-[#fffefa] px-2 pt-2 shadow-[0_1px_3px_#30392a26,0_4px_12px_#30392a20] transition-shadow group-hover:shadow-md motion-reduce:transition-none">
+                  <span className="relative grid aspect-square w-full place-items-center overflow-hidden bg-secondary">
+                    {post?.kind === "video" ? (
+                      <>
+                        <video key={post.createdAt} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full object-cover" src={post.url + "#t=0.1"} muted playsInline preload="metadata" />
+                        <Play aria-hidden="true" className="z-10 size-7 rounded-full bg-black/60 p-1.5 text-white" />
+                      </>
+                    ) : post ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img alt="" className="absolute inset-0 size-full object-cover" src={post.url} loading="lazy" />
+                    ) : (
+                      <span className="px-2 text-[clamp(1.25rem,6vw,1.9rem)] leading-none text-balance text-primary" style={captionFont.style}>
+                        {quest.prompt}
+                      </span>
+                    )}
+                  </span>
+                  <span className="grid h-8 place-items-center text-primary">
+                    {post && <Check aria-hidden="true" className="size-5 stroke-[2.5]" />}
+                  </span>
                 </span>
-                <span className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
-                  <span className="font-medium">{quest.prompt}</span>
-                  {post && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-primary">
-                      <Check aria-hidden="true" className="size-3" /> Done
-                    </span>
-                  )}
-                </span>
-                {!post && <Camera aria-hidden="true" className="mr-1 size-4 shrink-0 text-primary" />}
               </button>
             </li>
           );
@@ -67,25 +82,25 @@ export function GuestQuests({ mine, onCapture }: {
         onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
-        className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2.5rem)] max-w-sm overflow-y-auto overscroll-none rounded-xl bg-transparent text-foreground backdrop:bg-black/70"
+        className="fixed inset-0 m-auto max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-none bg-transparent text-foreground outline-none backdrop:bg-black/70"
       >
         {preview && selected && (
-          <div className="grid gap-3 p-1">
-            <button type="button" aria-label="Close preview" onClick={() => dialog.current?.close()} className="grid size-11 place-items-center justify-self-end rounded-full bg-black/70 text-white focus-visible:outline-2">
+          <div className="pointer-events-none grid justify-items-center gap-6 px-6 py-3">
+            <button type="button" aria-label="Close preview" onClick={() => dialog.current?.close()} className="pointer-events-auto grid size-11 place-items-center justify-self-end rounded-full bg-black/70 text-white focus-visible:outline-2">
               <X aria-hidden="true" className="size-5" />
             </button>
-            <figure className="bg-[#fffefa] p-3 shadow-xl">
+            <figure className={`pointer-events-auto w-full bg-[#fffefa] p-3 shadow-xl ${polaroidMaxWidth}`} style={{ rotate: `${previewTilt}deg` }}>
               {preview.kind === "video" ? (
-                <video className="block max-h-[58dvh] w-full bg-black object-contain" src={preview.url} controls playsInline aria-label={preview.prompt} />
+                <video className="block aspect-[4/5] w-full bg-black object-cover" src={preview.url} controls playsInline aria-label={preview.prompt} />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img alt={preview.prompt} className="block max-h-[58dvh] w-full object-contain" src={preview.url} />
+                <img alt={preview.prompt} className="block aspect-[4/5] w-full object-cover" src={preview.url} />
               )}
-              <figcaption className="px-2 pt-3 pb-2 text-center text-[1.65rem] leading-none text-primary" style={captionFont.style}>
+              <figcaption className="grid h-24 place-items-center px-2 pt-2.5 text-center text-[1.4rem] leading-none text-primary wrap-anywhere" style={captionFont.style}>
                 {preview.prompt}
               </figcaption>
             </figure>
-            <Button className="min-h-11 justify-self-center rounded-full" onClick={() => {
+            <Button className="pointer-events-auto min-h-11 justify-self-center rounded-full" onClick={() => {
               dialog.current?.close();
               onCapture(selected);
             }}>
