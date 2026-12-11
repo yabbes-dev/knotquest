@@ -1,119 +1,70 @@
-import { useRef, useState, type ReactNode } from "react";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { ChevronDown, ChevronUp } from "lucide-react";
-import { WeddingHero } from "@/components/wedding-masthead";
-import { guestCardStage, guestCardViewport } from "@/lib/guest-card-layout";
-import { gsap, motionAllowed, useGSAP } from "@/lib/guest-motion";
-
-gsap.registerPlugin(ScrollTrigger);
+import { useState, type ReactNode } from "react";
+import Image from "next/image";
+import { Camera, RotateCw } from "lucide-react";
 
 export function EventHome({ profile, onOpenCamera }: { profile: ReactNode; onOpenCamera: () => void }) {
-  const scroller = useRef<HTMLDivElement>(null);
-  const schedule = useRef<HTMLElement>(null);
-  const invitation = useRef<HTMLDivElement>(null);
   const [showingSchedule, setShowingSchedule] = useState(false);
 
-  useGSAP(() => {
-    const element = scroller.current;
-    const scheduleCard = schedule.current;
-    const invitationCard = invitation.current;
-    if (!element || !scheduleCard || !invitationCard) return;
-
-    const media = gsap.matchMedia();
-    media.add({ all: "all", motion: motionAllowed }, (context) => {
-      const animated = context.conditions?.motion;
-      let visible = false;
-      const timeline = gsap.timeline({
-        scrollTrigger: {
-          scroller: element,
-          start: 0,
-          end: () => Math.max(1, element.scrollHeight - element.clientHeight),
-          scrub: animated ? 0.16 : true,
-        },
-        onUpdate() {
-          const next = timeline.progress() >= 0.5;
-          if (next === visible) return;
-          visible = next;
-          setShowingSchedule(next);
-        },
-      });
-      timeline.fromTo(scheduleCard, { yPercent: 100, y: "5.5rem" }, {
-        yPercent: 0,
-        y: "0rem",
-        duration: 1,
-        ease: animated ? "none" : (progress: number) => Number(progress >= 0.5),
-      });
-      if (animated) {
-        timeline.fromTo(invitationCard, { scale: 1, filter: "blur(0px)" }, {
-          scale: 0.9,
-          filter: "blur(8px)",
-          duration: 1,
-          ease: "none",
-        }, 0);
-      }
-
-      const observer = new ResizeObserver(() => timeline.scrollTrigger?.refresh());
-      observer.observe(element);
-      return () => observer.disconnect();
-    });
-    return () => media.revert();
-  }, { scope: scroller });
-
   return (
-    <div ref={scroller} className="h-full overflow-y-auto overscroll-none [scrollbar-width:none]">
-      <div className="sticky top-0 isolate h-full w-full overflow-clip" style={guestCardStage}>
-        <div className="absolute top-[calc(max(1.5rem,env(safe-area-inset-top))+0.75rem)] right-9 z-20">
-          {profile}
-        </div>
-        <div data-guest-home-frame className="relative isolate" style={guestCardViewport}>
-          <div ref={invitation} className="festive-print relative size-full overflow-hidden rounded-[inherit] border-2 border-[var(--wedding-gold)]">
-            <WeddingHero tall title={<>Anston<br />&amp;<br />Gayathri</>}>
-              <p className="mt-2 text-xs tracking-[0.2em] uppercase">30 November 2025</p>
-              <button
-                type="button"
-                onClick={onOpenCamera}
-                tabIndex={showingSchedule ? -1 : undefined}
-                className="festive-action mt-3 min-h-11 rounded-full px-4 text-sm"
-              >
-                Click a picture
-              </button>
-            </WeddingHero>
-
-          </div>
-          <section
-            ref={schedule}
-            id="event-schedule"
-            className="wedding-hero wedding-hero--tall inset-0 rounded-[inherit] border-2 border-[var(--wedding-gold)] after:hidden"
-            style={{ position: "absolute", transform: "translateY(calc(100% + 5.5rem))", padding: "clamp(0.5rem, 3dvh, 1.5rem) 0.75rem" }}
-            aria-labelledby="event-schedule-title"
-          >
-            <div className="w-full max-w-56">
-              <h2 id="event-schedule-title" className="festive-heading text-[clamp(1.5rem,7vw,2.4rem)] leading-none">Event schedule</h2>
-              <ol className="mt-4 divide-y divide-white/30 border-y border-white/30 text-sm">
-                <li className="py-2">Wedding ceremony</li>
-                <li className="py-2">Reception</li>
-              </ol>
-              <p className="mt-3 text-sm text-white/90">Timings to be confirmed</p>
-            </div>
-          </section>
-        </div>
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
+      <div className="flex shrink-0 justify-end">{profile}</div>
+      <div className="my-auto grid shrink-0 place-items-center gap-6 py-5">
         <button
           type="button"
-          className="flex min-h-11 items-center gap-1 self-start justify-self-center px-3 text-sm text-[var(--wedding-cream)] focus-visible:outline-2"
-          onClick={() => {
-            const element = scroller.current;
-            if (!element) return;
-            element.scrollTo({
-              top: showingSchedule ? 0 : element.scrollHeight - element.clientHeight,
-              behavior: window.matchMedia(motionAllowed).matches ? "smooth" : "instant",
-            });
-          }}
+          data-guest-home-frame
+          data-flipped={showingSchedule}
+          className="event-polaroid"
+          aria-label={showingSchedule ? "Show wedding photo" : "Show event schedule"}
+          aria-describedby={showingSchedule ? "event-schedule-details" : "event-couple-names"}
+          onClick={() => setShowingSchedule((current) => !current)}
         >
-          {showingSchedule ? "Back to invitation" : "Event schedule"}
-          {showingSchedule ? <ChevronUp aria-hidden="true" size={16} /> : <ChevronDown aria-hidden="true" size={16} />}
+          <span className="event-polaroid__print">
+            <span className="event-polaroid__face event-polaroid__front" aria-hidden={showingSchedule}>
+              <span className="relative block min-h-0 overflow-hidden bg-[var(--wedding-plum)]">
+                <Image
+                  src="/illustrations/anston-and-gayathri.jpg"
+                  alt=""
+                  fill
+                  sizes="(max-width: 448px) 85vw, 320px"
+                  className="object-cover object-[center_48%]"
+                  loading="eager"
+                />
+              </span>
+              <span className="grid min-h-12 place-items-center px-2 py-2">
+                <span id="event-couple-names" className="festive-heading text-[clamp(1.15rem,5vw,1.7rem)] leading-tight">
+                  Anston &amp; Gayathri
+                </span>
+              </span>
+            </span>
+            <span className="event-polaroid__face event-polaroid__back" aria-hidden={!showingSchedule}>
+              <span className="block w-full max-w-56">
+                <span className="festive-heading block text-[clamp(1.4rem,6vw,2rem)] leading-tight">Event schedule</span>
+                <span id="event-schedule-details" className="block">
+                  <time dateTime="2025-11-30" className="mt-2 block text-sm font-semibold">30 November 2025</time>
+                  <span className="mt-4 block divide-y divide-current/25 border-y border-current/25 text-sm">
+                    <span className="block py-2">Wedding ceremony</span>
+                    <span className="block py-2">Reception</span>
+                  </span>
+                  <span className="mt-3 block text-xs">Timings to be confirmed</span>
+                </span>
+              </span>
+            </span>
+          </span>
         </button>
+        <span aria-hidden="true" className="flex items-center gap-1.5 text-xs">
+          <RotateCw size={14} /> {showingSchedule ? "Tap to see the photo" : "Tap for the schedule"}
+        </span>
       </div>
-      <div aria-hidden="true" className="h-1/2" />
+      <button
+        type="button"
+        onClick={onOpenCamera}
+        className="grid shrink-0 justify-items-center gap-1.5 self-center rounded-lg px-3 text-center text-sm font-medium focus-visible:outline-2"
+      >
+        <span className="festive-action grid size-11 place-items-center rounded-full">
+          <Camera aria-hidden="true" size={20} />
+        </span>
+        <span>Take a photo and add it to the stack</span>
+      </button>
     </div>
   );
 }

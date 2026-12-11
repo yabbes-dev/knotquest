@@ -72,7 +72,7 @@ body {
 }
 
 ::selection {
-  background: #f3e6c8;
+  background: var(--wedding-gold);
   color: var(--ink);
 }
 
@@ -825,8 +825,7 @@ body {
 }
 
 @theme inline {
-  --font-script: var(--font-wedding-script), cursive;
-  --font-heading: var(--font-serif), "Iowan Old Style", Palatino, serif;
+  --font-heading: var(--wedding-display);
   --font-sans: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -931,7 +930,7 @@ body {
   outline-offset: -4px;
   border-radius: 50%;
   color: var(--primary);
-  font-family: var(--font-wedding-script), cursive;
+  font-family: var(--wedding-display);
   font-size: 1.2rem;
   line-height: 1;
 }
@@ -942,69 +941,6 @@ body {
   font-family: Georgia, serif;
   font-size: 0.9rem;
 }
-
-.wedding-hero {
-  isolation: isolate;
-  position: relative;
-  display: grid;
-  min-height: clamp(15rem, 42vw, 29rem);
-  place-items: center;
-  overflow: hidden;
-  padding: 2rem 1.25rem 3rem;
-  text-align: center;
-  color: #fbfaf5;
-  background: #454e39 url("/illustrations/anston-and-gayathri.jpg") center 48% / cover no-repeat;
-}
-
-.wedding-hero--tall {
-  flex: 1 1 0;
-  min-height: 0;
-  padding-block: clamp(0.5rem, 3dvh, 2rem) clamp(1.25rem, 5dvh, 3rem);
-}
-
-.wedding-hero--tall::after {
-  content: none;
-}
-
-.wedding-hero--tall .wedding-hero__title {
-  font-size: min(clamp(3rem, 10vw, 5.5rem), 11dvh);
-}
-
-@media (max-height: 460px) {
-  .wedding-hero--tall .wedding-hero__title {
-    font-size: 8dvh;
-  }
-}
-
-.wedding-hero::before {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(180deg, rgb(40 17 39 / 38%), rgb(40 17 39 / 75%));
-  content: "";
-}
-
-.wedding-hero::after {
-  position: absolute;
-  bottom: -1.5rem;
-  left: -10%;
-  width: 120%;
-  height: 2.8rem;
-  border-radius: 52% 56% 0 0 / 100% 100% 0 0;
-  background: var(--background);
-  transform: rotate(-1.5deg);
-  content: "";
-}
-
-.wedding-hero__title {
-  margin-inline: auto;
-  max-width: 13ch;
-  font-family: var(--font-wedding-script), cursive;
-  font-size: clamp(3rem, 10vw, 5.5rem);
-  line-height: 0.98;
-  text-wrap: balance;
-}
-
 
 .tv-wall-video::-webkit-media-controls-start-playback-button,
 .tv-wall-video::-webkit-media-controls-overlay-play-button {

@@ -31,7 +31,7 @@ export function GuestProfile({
           <AvatarFallback>{name.slice(0, 1)}</AvatarFallback>
         </Avatar>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" className="festive-panel rounded-none">
         <DropdownMenuGroup>
           <DropdownMenuLabel>{name}</DropdownMenuLabel>
         </DropdownMenuGroup>

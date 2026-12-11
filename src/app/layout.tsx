@@ -1,12 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Allura, Cormorant_Garamond, Instrument_Sans } from "next/font/google";
+import { Instrument_Sans } from "next/font/google";
 import "./globals.css";
 import "./wedding-theme.css";
 import { cn } from "@/lib/utils";
 
 const instrument = Instrument_Sans({ subsets: ["latin"], variable: "--font-sans" });
-const cormorant = Cormorant_Garamond({ subsets: ["latin"], variable: "--font-serif" });
-const allura = Allura({ subsets: ["latin"], weight: "400", variable: "--font-wedding-script" });
 
 export const metadata: Metadata = {
   title: "Aavarté",
@@ -25,7 +23,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={cn("h-full", instrument.variable, cormorant.variable, allura.variable)}>
+    <html lang="en" className={cn("h-full", instrument.variable)}>
       <body className="min-h-full">{children}</body>
     </html>
   );

@@ -94,3 +94,97 @@
 }
 
 .festive-banner .wedding-monogram { color: var(--wedding-cream); }
+
+.wedding-monogram {
+  font-family: var(--wedding-display);
+  font-weight: 800;
+  letter-spacing: -.045em;
+}
+
+.wedding-monogram {
+  width: auto;
+  padding-inline: .75rem;
+  border-radius: 0;
+  transform: rotate(-3deg);
+}
+
+.album-nav {
+  padding: .25rem .5rem max(.25rem, env(safe-area-inset-bottom));
+  background: var(--wedding-paper);
+  color: var(--wedding-ink);
+  border-top: 4px double var(--wedding-gold);
+}
+
+.album-nav__tab {
+  display: grid;
+  min-height: 48px;
+  place-items: center;
+  font: 800 .94rem/1 var(--wedding-display);
+}
+
+.album-nav__ticket {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  padding: .5rem .55rem;
+  border: 1px solid transparent;
+}
+
+.album-nav__tab[aria-current="page"] .album-nav__ticket {
+  color: var(--wedding-cream);
+  background: var(--wedding-plum);
+  border-color: var(--wedding-ink);
+  box-shadow: 2px 2px var(--wedding-gold);
+  transform: rotate(-3deg);
+}
+
+.album-nav__tab[aria-current="page"] svg { color: var(--wedding-marigold); }
+.album-nav__tab:focus-visible { outline: 2px solid var(--wedding-focus); outline-offset: -2px; }
+
+.event-polaroid {
+  display: block;
+  width: min(100%, 20rem, max(13.5rem, 42dvh));
+  aspect-ratio: 4 / 5;
+  color: var(--wedding-ink);
+  perspective: 80rem;
+  rotate: -2deg;
+}
+
+.event-polaroid:focus-visible {
+  outline: 2px solid var(--wedding-cream);
+  outline-offset: 5px;
+}
+
+.event-polaroid__print {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .event-polaroid__print { transition: transform 420ms ease; }
+}
+
+.event-polaroid[data-flipped="true"] .event-polaroid__print {
+  transform: rotateY(180deg);
+}
+
+.event-polaroid__face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  padding: .65rem;
+  background: var(--wedding-gold);
+  box-shadow: 5px 7px 0 var(--wedding-deep);
+  backface-visibility: hidden;
+}
+
+.event-polaroid__front { grid-template-rows: minmax(0, 1fr) auto; }
+
+.event-polaroid__back {
+  place-items: center;
+  transform: rotateY(180deg);
+}

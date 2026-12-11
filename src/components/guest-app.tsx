@@ -9,7 +9,6 @@ import { GuestQuests } from "@/components/guest-quests";
 import { GuestGallery } from "@/components/guest-gallery";
 import { GuestNav, type GuestTab } from "@/components/guest-nav";
 import { GuestProfile } from "@/components/guest-profile";
-import { WeddingHero, WeddingMonogram } from "@/components/wedding-masthead";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -298,9 +297,9 @@ export function GuestApp() {
   if (!atHome || !guest) {
     if (loggingIn) {
       return (
-        <main className="festive-stage flex min-h-dvh flex-col px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-6">
-          <Card className="festive-panel m-auto w-full max-w-sm rounded-xl ring-0">
-            <CardHeader>
+        <main className="festive-stage flex min-h-dvh flex-col px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <Card className="festive-panel m-auto w-full max-w-sm rounded-none ring-0">
+            <CardHeader className="mx-4 border-b-4 border-double border-[var(--wedding-gold)] px-0 pb-4 text-center">
               <h1 className="festive-heading text-2xl">Already joined the party?</h1>
               <CardDescription>Use the name you entered the first time.</CardDescription>
             </CardHeader>
@@ -344,17 +343,14 @@ export function GuestApp() {
     }
 
     return (
-      <main className="festive-stage min-h-dvh">
-        <header className="festive-banner flex justify-center px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-4">
-          <WeddingMonogram />
-        </header>
-        <WeddingHero title="Anston &amp; Gayathri">
-          <p className="mt-3 text-xs tracking-[0.18em] uppercase">30 November 2025</p>
-        </WeddingHero>
-        <div className="festive-panel relative mx-auto -mt-4 mb-8 w-[calc(100%-2rem)] max-w-sm rounded-xl p-5">
-          <header className="mb-7 text-center">
-            <h2 className="festive-heading text-2xl leading-tight">Join the wedding album</h2>
-          </header>
+      <main className="festive-stage flex min-h-dvh flex-col px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <div className="festive-panel m-auto w-full max-w-sm rounded-none p-5">
+          <div className="mb-5 border-b-4 border-double border-[var(--wedding-gold)] pb-4 text-center">
+            <p className="festive-heading text-xl leading-tight">Anston &amp; Gayathri</p>
+            <h1 className="festive-heading mt-1 text-[clamp(1.65rem,7vw,2.25rem)] leading-tight">
+              Join the wedding album
+            </h1>
+          </div>
           <form className="flex flex-col gap-5" onSubmit={(event) => void saveName(event)}>
             <div className="flex flex-col gap-2">
               <Label htmlFor="guest-name">Your name</Label>
@@ -375,7 +371,7 @@ export function GuestApp() {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img className="festive-print size-20 shrink-0 -rotate-6 border-[5px] border-b-[11px] border-[var(--wedding-paper)] object-cover" src={selfie.url} alt="Your outfit selfie" />
               ) : (
-                <span className="festive-print grid size-20 shrink-0 -rotate-6 place-items-center border-[5px] border-b-[11px] border-[var(--wedding-paper)] bg-secondary text-primary"><Camera aria-hidden="true" /></span>
+                <span className="festive-print grid size-20 shrink-0 -rotate-6 place-items-center border-[5px] border-b-[11px] border-[var(--wedding-paper)] bg-[var(--wedding-hibiscus)] text-primary"><Camera aria-hidden="true" /></span>
               )}
               <div>
                 <h2 className="festive-heading text-xl">OOTD</h2>
@@ -413,7 +409,7 @@ export function GuestApp() {
   if (!state) {
     return (
       <main className="festive-stage flex min-h-dvh flex-col px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-6">
-        <Card className="festive-panel m-auto w-full max-w-sm rounded-xl ring-0">
+        <Card className="festive-panel m-auto w-full max-w-sm rounded-none ring-0">
           <CardHeader>
             <CardTitle className="festive-heading text-2xl">Aavarté</CardTitle>
             <CardDescription>{error ?? "One moment."}</CardDescription>
@@ -434,7 +430,7 @@ export function GuestApp() {
   return (
     <main data-guest-viewport ref={guestShell} className={cn(
       "festive-stage mx-auto flex w-full flex-col overflow-hidden",
-      !camera && "max-w-md pb-[env(safe-area-inset-bottom)]",
+      !camera && "max-w-md",
       tab === "wall" && !camera ? "h-dvh" : "h-[var(--capture-height,100dvh)]",
     )}>
       <div data-guest-tab-panel className="flex min-h-0 flex-1 flex-col overflow-hidden">

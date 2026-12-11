@@ -130,7 +130,7 @@ export function HostApp() {
           <WeddingMonogram />
         </header>
         <div className="grid flex-1 place-items-center p-5">
-          <Card className="festive-panel w-full max-w-sm rounded-xl ring-0">
+          <Card className="festive-panel w-full max-w-sm rounded-none ring-0">
             <CardHeader>
               <h1 className="festive-heading text-3xl">Host sign in</h1>
               <CardDescription>Enter the PIN to manage the wedding Wall.</CardDescription>
@@ -172,7 +172,7 @@ export function HostApp() {
             Open the wall
           </Button>
         </div>
-        <Card className="festive-panel gap-3 rounded-xl px-4 py-4 ring-0">
+        <Card className="festive-panel gap-3 rounded-none px-4 py-4 ring-0">
           <CardHeader className="px-0">
             <CardTitle className="festive-heading text-xl">Photo timer</CardTitle>
             <CardDescription>Each photo stays up for {seconds} seconds. A video plays through.</CardDescription>
@@ -187,7 +187,7 @@ export function HostApp() {
           </CardContent>
         </Card>
         {error ? <p role="alert" className="rounded-md bg-[var(--wedding-paper)] px-3 py-2 text-sm text-destructive">{error}</p> : null}
-        <Card className="festive-panel gap-3 rounded-xl px-4 py-4 ring-0">
+        <Card className="festive-panel gap-3 rounded-none px-4 py-4 ring-0">
           <CardHeader className="px-0">
             <CardTitle className="festive-heading text-xl">Photo and video submissions</CardTitle>
           </CardHeader>
