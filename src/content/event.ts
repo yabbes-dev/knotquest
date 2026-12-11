@@ -17,7 +17,7 @@ export const SELFIE: Quest = {
 export const QUESTS: readonly Quest[] = [
   { id: "instant-duet", prompt: "Puthiyamugooi!", description: "Film a duet with someone you met today.", kind: "video" },
   { id: "final-touch", prompt: "Makeup kooduthalano chetta?", description: "Snap someone fixing their hair or makeup.", kind: "photo" },
-  { id: "first-bite", prompt: "Chetta, kurachu choru?", description: "Snap someone’s first bite of the sadhya.", kind: "photo" },
+  { id: "first-bite", prompt: "Chetta, kurachu choru?", description: "Catch someone’s first bite on camera.", kind: "photo" },
   { id: "mundu-adjustment", prompt: "Mathayichetta, mundu!", description: "Snap someone adjusting their mundu before posing.", kind: "photo" },
   { id: "cheek-kiss", prompt: "Mudhugauv!", description: "Catch a cheek kiss on camera. Bonus points for the blush!", kind: "photo" },
   { id: "crack-a-smile", prompt: "Shoba, chirikkunnille?", description: "Get your most serious friend to crack a smile and catch it on camera.", kind: "photo" },
