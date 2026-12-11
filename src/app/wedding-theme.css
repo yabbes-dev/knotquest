@@ -262,3 +262,44 @@
   0%, 100% { opacity: .8; }
   50% { opacity: 1; transform: scale(1.25) rotate(12deg); }
 }
+
+.bingo-progress {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(.45rem, 2vw, .75rem);
+  margin-top: 1rem;
+}
+
+.bingo-progress > span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  color: var(--wedding-gold);
+  background: var(--wedding-deep);
+}
+
+.bingo-progress svg {
+  width: 55%;
+  height: 55%;
+}
+
+.bingo-progress > span[data-complete="true"] {
+  color: var(--wedding-deep);
+  border-color: var(--wedding-gold);
+  background: var(--wedding-gold);
+}
+
+.bingo-progress .bingo-progress-check {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 32%;
+  height: 32%;
+  padding: 2px;
+  border-radius: 50%;
+  color: var(--wedding-gold);
+  background: var(--wedding-deep);
+}

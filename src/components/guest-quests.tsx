@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { animate } from "animejs";
 import "./quest-album.css";
-import { Camera, Check, Play, X } from "lucide-react";
+import { Camera, Check, Flower, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { QUESTS, type Quest } from "@/content/event";
 import { polaroidMaxWidth } from "@/lib/guest-card-layout";
@@ -15,6 +15,7 @@ const placements = [
   [-2, -2, 12], [-6, 2, 2], [4, 2, 0], [-4, -2, 9],
 ];
 
+const bingoGoal = 5;
 const albumQuests = QUESTS.filter((quest) => !quest.custom);
 const colours: Record<string, string> = {
   "instant-duet": "var(--wedding-marigold)", "final-touch": "var(--wedding-hibiscus)",
@@ -29,6 +30,7 @@ export function GuestQuests({ mine, onCapture, postedId }: {
   onCapture: (quest: Quest) => void;
 }) {
   const stamp = useRef<HTMLSpanElement>(null);
+  const completedCards = albumQuests.filter((quest) => mine.has(quest.id)).length;
 
   useEffect(() => {
     if (!stamp.current || !window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
@@ -53,7 +55,24 @@ export function GuestQuests({ mine, onCapture, postedId }: {
     <>
       <section className="quest-album" aria-labelledby="bingo-title">
       <header className="guest-page-title">
-        <h1 id="bingo-title">Bingo</h1>
+        <h1 id="bingo-title">Bingo!</h1>
+        <p className="mt-2 font-sans text-xs font-medium tracking-normal">Complete 5 prompts to win a personalised gift.</p>
+        <div
+          className="bingo-progress"
+          role="progressbar"
+          aria-label="Bingo progress"
+          aria-valuemin={0}
+          aria-valuemax={bingoGoal}
+          aria-valuenow={Math.min(completedCards, bingoGoal)}
+          aria-valuetext={completedCards >= bingoGoal ? "Bingo complete" : `${completedCards} of ${bingoGoal} cards completed`}
+        >
+          {Array.from({ length: bingoGoal }, (_, index) => (
+            <span key={index} aria-hidden="true" data-complete={index < completedCards}>
+              <Flower strokeWidth={1.6} />
+              {index < completedCards && <Check className="bingo-progress-check" strokeWidth={3} />}
+            </span>
+          ))}
+        </div>
       </header>
       <ul className="quest-album-grid">
         {albumQuests.map((quest, index) => {

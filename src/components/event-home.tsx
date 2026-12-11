@@ -6,8 +6,11 @@ export function EventHome({ profile, onOpenCamera }: { profile: ReactNode; onOpe
   const [showingSchedule, setShowingSchedule] = useState(false);
 
   return (
-    <div className="event-stage relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
-      <div className="flex shrink-0 justify-end">{profile}</div>
+    <div className="event-stage relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none px-5 pb-3">
+      <header className="guest-page-title grid shrink-0 grid-cols-[1fr_auto_1fr] items-center">
+        <h1 className="col-start-2">Event</h1>
+        <div className="col-start-3 flex justify-end">{profile}</div>
+      </header>
       <div className="event-stage__album relative mx-auto my-auto grid shrink-0 place-items-center py-5">
         <span className="event-sparkles" aria-hidden="true">
           <Sparkle className="absolute left-0 top-1 size-4" />

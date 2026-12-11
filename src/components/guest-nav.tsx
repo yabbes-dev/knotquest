@@ -6,7 +6,7 @@ export type GuestTab = "event" | "quest" | "wall";
 
 const tabs = [
   { id: "event", label: "Event", Icon: CalendarDays },
-  { id: "quest", label: "Bingo", Icon: ListChecks },
+  { id: "quest", label: "Bingo!", Icon: ListChecks },
   { id: "wall", label: "Wall", Icon: Images },
 ] as const;
 
