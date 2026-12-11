@@ -1,36 +1,43 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { PictureFrame } from "@/components/picture-frame";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { PolaroidCaption, PolaroidCredit } from "@/components/polaroid-details";
 import { SELFIE } from "@/content/event";
 import { PHOTO_DWELL } from "@/lib/dwell";
-import type { EveningState, Submission } from "@/lib/types";
+import { motionAllowed } from "@/lib/guest-motion";
+import { useVideoChecks, videoRevision } from "@/lib/video-playback";
+import type { EveningState } from "@/lib/types";
+
+const tilts = [-5, 3, -9, 8];
 
 export function WallShow() {
   const [state, setState] = useState<EveningState | null>(null);
-  const [index, setIndex] = useState(0);
-  const [measured, setMeasured] = useState<{
-    id: string;
-    orientation: "portrait" | "landscape";
-  } | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [unplayable, setUnplayable] = useState<Set<string>>(() => new Set());
+  const activePrint = useRef<HTMLElement>(null);
+  const swipe = useRef<Animation | null>(null);
 
   useEffect(() => {
-    let stop = false;
+    const controller = new AbortController();
+    let timer: number;
     async function pull() {
       try {
-        const response = await fetch("/api/state", { cache: "no-store" });
-        if (!response.ok) return;
-        const next = (await response.json()) as EveningState;
-        if (!stop) setState(next);
+        const response = await fetch("/api/state", { cache: "no-store", signal: controller.signal });
+        if (response.ok && !controller.signal.aborted) {
+          const next = (await response.json()) as EveningState;
+          if (!controller.signal.aborted) setState(next);
+        }
       } catch {
-        /* keep the last frame on a brief network drop */
+        // Keep the current slideshow on a brief network drop.
+      } finally {
+        if (!controller.signal.aborted) timer = window.setTimeout(pull, 3000);
       }
     }
     void pull();
-    const timer = window.setInterval(() => void pull(), 3000);
     return () => {
-      stop = true;
-      window.clearInterval(timer);
+      controller.abort();
+      window.clearTimeout(timer);
     };
   }, []);
 
@@ -38,89 +45,180 @@ export function WallShow() {
   const selfies = new Map(
     submissions.filter((item) => item.questId === SELFIE.id).map((item) => [item.guestId, item.url]),
   );
-  const frames = submissions.filter((item) => !item.hidden && item.questId !== SELFIE.id);
-  const frame = frames.length > 0 ? frames[Math.min(index, frames.length - 1)] : null;
-  const frameId = frame?.id ?? null;
-  const frameKind = frame?.kind ?? null;
+  const visible = submissions.filter((item) => !item.hidden && item.questId !== SELFIE.id);
+  const videoChecks = useVideoChecks(visible);
+  const frames = visible.filter((item) => {
+    const revision = videoRevision(item);
+    return videoChecks[revision] !== "unplayable" && !unplayable.has(revision);
+  });
+  const index = Math.max(0, frames.findIndex((item) => item.id === activeId));
+  const frame = frames[index];
+  const frameKey = frame && `${frame.id}:${frame.createdAt}`;
+  const frameKind = frame?.kind;
+  const single = frames.length === 1;
   const photoSeconds = state?.photoSeconds ?? PHOTO_DWELL.fallback;
-  const orientation =
-    measured && frame && measured.id === frame.id ? measured.orientation : "portrait";
 
-  function measure(width: number, height: number) {
-    if (!frame || !width || !height) return;
-    setMeasured({
-      id: frame.id,
-      orientation: width > height * 1.05 ? "landscape" : "portrait",
+  function advance() {
+    if (swipe.current || frames.length < 2) return;
+    const next = frames[(index + 1) % frames.length].id;
+    const print = activePrint.current;
+    if (!print || !window.matchMedia(motionAllowed).matches) {
+      setActiveId(next);
+      return;
+    }
+
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const animation = print.animate(
+      [{ translate: "0 0" }, { translate: `${side * 100}vw 0` }],
+      { duration: 420, easing: "cubic-bezier(0.45,0,0.7,1)", fill: "forwards" },
+    );
+    swipe.current = animation;
+    void animation.finished.then(() => {
+      if (swipe.current !== animation) return;
+      flushSync(() => setActiveId(next));
+      animation.cancel();
+      swipe.current = null;
+    }, () => {
+      if (swipe.current === animation) swipe.current = null;
     });
   }
 
-  useEffect(() => {
-    if (!frameId || frameKind === "video") return;
-    const count = frames.length;
-    const timer = window.setTimeout(() => {
-      setIndex((current) => (count ? (current + 1) % count : 0));
-    }, photoSeconds * 1000);
-    return () => window.clearTimeout(timer);
-  }, [frameId, frameKind, frames.length, photoSeconds]);
+  useEffect(() => () => {
+    swipe.current?.cancel();
+    swipe.current = null;
+  }, [frameKey]);
 
-  function advance() {
-    setIndex((current) => (frames.length ? (current + 1) % frames.length : 0));
-  }
+  const advanceAfterPhoto = useEffectEvent(advance);
+  useEffect(() => {
+    if (!frameKey || frameKind !== "photo" || single) return;
+    const timer = window.setTimeout(advanceAfterPhoto, photoSeconds * 1000);
+    return () => window.clearTimeout(timer);
+  }, [frameKey, frameKind, photoSeconds, single]);
 
   return (
-    <main className="gallery dark">
+    <main className="grid h-dvh w-full place-items-center overflow-hidden bg-background" aria-label="Wedding Wall">
       {!frame ? (
-        <p className="gallery__wait">The wall is waiting.</p>
+        <p className="px-6 text-center font-heading text-[clamp(1.5rem,5vw,3rem)] text-primary">
+          {state ? "Shared photos and clips will appear here." : "Opening the Wall…"}
+        </p>
       ) : (
-        <PictureFrame
-          orientation={orientation}
-          name={frame.guestName}
-          quote={frame.prompt}
-          selfieUrl={selfies.get(frame.guestId)}
-        >
-          <FrameMedia frame={frame} onEnded={advance} onMeasure={measure} />
-        </PictureFrame>
+        <div className="isolate grid w-[min(76vw,54dvh)]">
+          {Array.from({ length: Math.min(4, frames.length) }, (_, depth) => {
+            const position = (index + depth) % frames.length;
+            const post = frames[position];
+            const active = depth === 0;
+            return (
+              <figure
+                key={`${post.id}:${post.createdAt}`}
+                ref={active ? activePrint : undefined}
+                aria-hidden={!active || undefined}
+                className="col-start-1 row-start-1 w-full self-start bg-[#fffefa] p-[clamp(0.75rem,2vmin,2rem)] shadow-[0_1px_3px_#30392a26,0_14px_38px_#30392a33]"
+                style={{ rotate: `${tilts[position % tilts.length]}deg`, zIndex: 4 - depth }}
+              >
+                <div className="relative aspect-[4/5] overflow-hidden bg-[#30392a]">
+                  {post.kind === "photo" ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={post.url} alt="" className="absolute inset-0 size-full object-cover" />
+                  ) : active ? (
+                    <ShowVideo key={frameKey} url={`${post.url}?inline=1`} single={single} advance={advance} onUnplayable={() => {
+                      setUnplayable((current) => new Set(current).add(videoRevision(post)));
+                      setActiveId(frames[(index + 1) % frames.length]?.id ?? null);
+                    }} />
+                  ) : null}
+                  <PolaroidCredit name={post.guestName} selfieUrl={selfies.get(post.guestId)} className="gap-[1.4vmin] p-[2.4vmin] pb-[4.5vmin] text-[clamp(0.875rem,2.5vmin,2rem)] [&_[data-slot=avatar]]:size-[clamp(2rem,4.2vmin,3.75rem)]" />
+                </div>
+                <PolaroidCaption text={post.prompt} className="h-[clamp(3.5rem,10vmin,8rem)] px-2 pt-2 text-[clamp(1.4rem,4.3vmin,3.5rem)]" />
+              </figure>
+            );
+          })}
+        </div>
       )}
     </main>
   );
 }
 
-function FrameMedia({
-  frame,
-  onEnded,
-  onMeasure,
-}: {
-  frame: Submission;
-  onEnded: () => void;
-  onMeasure: (width: number, height: number) => void;
+function ShowVideo({ url, single, advance, onUnplayable }: {
+  url: string;
+  single: boolean;
+  advance: () => void;
+  onUnplayable: () => void;
 }) {
-  if (frame.kind === "photo") {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        key={frame.id}
-        src={frame.url}
-        alt=""
-        onLoad={(event) => onMeasure(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)}
-      />
-    );
-  }
+  const advanceOnFailure = useEffectEvent(advance);
+  const video = useRef<HTMLVideoElement>(null);
+  const [status, setStatus] = useState<"loading" | "playing" | "blocked" | "unavailable">("loading");
+
+  useEffect(() => {
+    const element = video.current;
+    if (!element) return;
+
+    let timer: number;
+    const clearPlaybackTimeout = () => window.clearTimeout(timer);
+    const watchPlayback = () => {
+      clearPlaybackTimeout();
+      timer = window.setTimeout(() => {
+        setStatus("unavailable");
+        if (!single) advanceOnFailure();
+      }, 10000);
+    };
+    const tryPlayback = () => {
+      if (element.paused && !element.ended) {
+        void element.play().catch((error: unknown) => {
+          if (error instanceof DOMException && error.name === "NotAllowedError") {
+            clearPlaybackTimeout();
+            setStatus("blocked");
+            if (!single) timer = window.setTimeout(advanceOnFailure, 4000);
+          }
+        });
+      }
+    };
+    element.muted = true;
+    element.addEventListener("playing", clearPlaybackTimeout);
+    element.addEventListener("waiting", watchPlayback);
+    element.addEventListener("loadeddata", tryPlayback);
+    element.addEventListener("canplay", tryPlayback);
+    watchPlayback();
+    const frame = window.requestAnimationFrame(tryPlayback);
+
+    return () => {
+      clearPlaybackTimeout();
+      window.cancelAnimationFrame(frame);
+      element.removeEventListener("playing", clearPlaybackTimeout);
+      element.removeEventListener("waiting", watchPlayback);
+      element.removeEventListener("loadeddata", tryPlayback);
+      element.removeEventListener("canplay", tryPlayback);
+      element.pause();
+    };
+  }, [single]);
 
   return (
-    <video
-      key={frame.id}
-      ref={(node) => {
-        if (node) void node.play().catch(() => undefined);
-      }}
-      src={frame.url}
-      muted
-      playsInline
-      autoPlay
-      onLoadedMetadata={(event) =>
-        onMeasure(event.currentTarget.videoWidth, event.currentTarget.videoHeight)
-      }
-      onEnded={onEnded}
-      onError={onEnded}
-    />
+    <>
+      <video
+        ref={video}
+        src={url}
+        className="tv-wall-video pointer-events-none absolute inset-0 size-full object-cover"
+        preload="auto"
+        muted
+        playsInline
+        autoPlay
+        controls={false}
+        loop={single}
+        onPlaying={() => setStatus("playing")}
+        onEnded={single ? undefined : advance}
+        onError={(event) => {
+          const code = event.currentTarget.error?.code;
+          if (code === 3 || code === 4) {
+            onUnplayable();
+            return;
+          }
+          setStatus("unavailable");
+          if (!single) advance();
+        }}
+      />
+      {status !== "playing" && (
+        <p className="absolute inset-0 grid place-items-center px-4 text-center text-lg text-white">
+          {status === "loading" ? "Loading video…" : status === "blocked" ? "Autoplay blocked by this browser" : "Video unavailable"}
+        </p>
+      )}
+    </>
   );
 }

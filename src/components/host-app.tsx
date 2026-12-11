@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SELFIE } from "@/content/event";
 import { PHOTO_DWELL } from "@/lib/dwell";
+import { useVideoChecks, videoRevision } from "@/lib/video-playback";
 import type { EveningState } from "@/lib/types";
 
 export function HostApp() {
@@ -116,6 +117,9 @@ export function HostApp() {
     await load();
   }
 
+  const frames = (state?.submissions ?? []).filter((item) => item.questId !== SELFIE.id);
+  const videoChecks = useVideoChecks(authed ? frames : []);
+
   if (authed === null) return <main className="min-h-dvh bg-background" />;
 
   if (!authed) {
@@ -150,7 +154,6 @@ export function HostApp() {
     );
   }
 
-  const frames = (state?.submissions ?? []).filter((item) => item.questId !== SELFIE.id);
   const seconds = state?.photoSeconds ?? PHOTO_DWELL.fallback;
 
   return (
@@ -187,6 +190,12 @@ export function HostApp() {
                 <div className="min-w-0">
                   <p className="text-sm font-medium">{submission.guestName}</p>
                   <p className="truncate text-sm text-muted-foreground">{submission.prompt || (submission.kind === "video" ? "A video" : "A photo")}</p>
+                  {videoChecks[videoRevision(submission)] === "unplayable" && (
+                    <p className="text-sm font-medium text-destructive">This browser couldn’t decode the video.</p>
+                  )}
+                  {videoChecks[videoRevision(submission)] === "unchecked" && (
+                    <p className="text-sm text-muted-foreground">Video playback could not be verified.</p>
+                  )}
                 </div>
                 <div className="flex shrink-0 gap-2">
                   <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => void toggle(submission.id, !submission.hidden)}>

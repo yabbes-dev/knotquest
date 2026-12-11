@@ -4,10 +4,9 @@ import { useEffect, useRef, useState, type ReactNode, type PointerEvent } from "
 import { flushSync } from "react-dom";
 import { Images, Pause, Play } from "lucide-react";
 import { polaroidMaxWidth } from "@/lib/guest-card-layout";
-import { captionFont } from "@/lib/caption-font";
+import { PolaroidCaption, PolaroidCredit } from "@/components/polaroid-details";
 import { motionAllowed } from "@/lib/guest-motion";
 import { SELFIE } from "@/content/event";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { Submission } from "@/lib/types";
 
 function GalleryPrint({ id, index, children }: { id: string; index: number; children: ReactNode }) {
@@ -319,15 +318,9 @@ export function GuestGallery({ submissions, postedId, view }: {
             // eslint-disable-next-line @next/next/no-img-element
             <img className="block aspect-[4/5] w-full object-cover" src={post.url} alt={post.prompt || `Photo by ${post.guestName}`} draggable={false} decoding="async" />
           )}
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-2 bg-gradient-to-b from-black/80 via-black/55 to-transparent px-3 pt-3 pb-6 text-white">
-            <Avatar className="shrink-0 ring-1 ring-white/70">
-              {selfie ? <AvatarImage src={selfie} alt="" /> : null}
-              <AvatarFallback>{post.guestName.slice(0, 1)}</AvatarFallback>
-            </Avatar>
-            <p className="text-sm font-semibold break-words">{post.guestName}</p>
-          </div>
+          <PolaroidCredit name={post.guestName} selfieUrl={selfie} className="text-sm" />
         </div>
-        <p className="grid min-h-13 place-items-center px-2 pt-2.5 text-center text-[1.65rem] leading-none text-primary wrap-anywhere" style={captionFont.style}>{post.prompt}</p>
+        <PolaroidCaption text={post.prompt} className="min-h-13 px-2 pt-2.5 text-[1.65rem]" />
       </>
     );
   }

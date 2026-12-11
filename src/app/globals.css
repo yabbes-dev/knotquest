@@ -1004,3 +1004,9 @@ body {
   line-height: 0.98;
   text-wrap: balance;
 }
+
+
+.tv-wall-video::-webkit-media-controls-start-playback-button,
+.tv-wall-video::-webkit-media-controls-overlay-play-button {
+  display: none;
+}

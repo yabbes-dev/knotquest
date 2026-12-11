@@ -1,3 +1,4 @@
+import { isMp4Video, isWebmVideo } from "@/lib/server/video-format";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -212,9 +213,12 @@ export async function saveSubmission(input: {
 
   const mime = input.type.split(";")[0]?.trim().toLowerCase() ?? "";
   const photoExt = PHOTO_EXT[mime];
-  const videoExt = VIDEO_EXT[mime];
+  const videoExt = mime === "video/webm" && isMp4Video(input.bytes) ? ".mp4" : VIDEO_EXT[mime];
   if (!photoExt && !videoExt) {
     return { ok: false, error: "That file isn't a photo or a video.", status: 400 };
+  }
+  if ((videoExt === ".mp4" && !isMp4Video(input.bytes)) || (videoExt === ".webm" && !isWebmVideo(input.bytes))) {
+    return { ok: false, error: "This video file can’t be read. Try recording it again.", status: 400 };
   }
   const ext = photoExt ?? videoExt ?? ".jpg";
   const kind: QuestKind = photoExt ? "photo" : "video";
