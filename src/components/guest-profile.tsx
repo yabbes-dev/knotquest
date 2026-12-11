@@ -23,10 +23,10 @@ export function GuestProfile({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="rounded-full outline-none focus-visible:ring-3 focus-visible:ring-[var(--wedding-gold)]"
         aria-label={name}
       >
-        <Avatar size="lg" className="ring-2 ring-primary">
+        <Avatar size="lg" className="ring-2 ring-[var(--wedding-gold)]">
           {selfieUrl ? <AvatarImage src={selfieUrl} alt="" /> : null}
           <AvatarFallback>{name.slice(0, 1)}</AvatarFallback>
         </Avatar>

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { animate } from "animejs";
+import "./quest-album.css";
 import { Camera, Check, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { QUESTS, type Quest } from "@/content/event";
@@ -13,10 +15,30 @@ const placements = [
   [-2, -2, 12], [-6, 2, 2], [4, 2, 0], [-4, -2, 9],
 ];
 
-export function GuestQuests({ mine, onCapture }: {
+const albumQuests = QUESTS.filter((quest) => !quest.custom);
+const colours: Record<string, string> = {
+  "instant-duet": "var(--wedding-marigold)", "final-touch": "var(--wedding-hibiscus)",
+  "first-bite": "var(--wedding-leaf)", "popcorn-catch": "#ffd074",
+  "cheek-kiss": "#ffacb7", "childhood-pose": "#acdabb",
+  "dance-move": "#ffbf5b", "matching-outfits": "#f7a6ce",
+};
+
+export function GuestQuests({ mine, onCapture, postedId }: {
+  postedId: string | null;
   mine: ReadonlyMap<string, Submission>;
   onCapture: (quest: Quest) => void;
 }) {
+  const stamp = useRef<HTMLSpanElement>(null);
+  const completed = albumQuests.filter((quest) => mine.has(quest.id)).length;
+
+  useEffect(() => {
+    if (!stamp.current || !window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
+    const animation = animate(stamp.current, {
+      scale: [1.35, 1], rotate: [-14, -5], duration: 240, ease: "outCubic",
+    });
+    return () => { animation.revert(); };
+  }, [postedId]);
+
   const dialog = useRef<HTMLDialogElement>(null);
   const [selected, setSelected] = useState<Quest | null>(null);
   const preview = selected && mine.get(selected.id);
@@ -30,8 +52,13 @@ export function GuestQuests({ mine, onCapture }: {
 
   return (
     <>
-      <ul className="grid grid-cols-2 gap-x-5 gap-y-5 px-5 pt-5 pb-8">
-        {QUESTS.filter((quest) => !quest.custom).map((quest, index) => {
+      <section className="quest-album" aria-labelledby="quest-title">
+      <header className="festive-banner quest-album-banner">
+        <h1 id="quest-title">Quest</h1>
+        <p>{completed} of {albumQuests.length} captured</p>
+      </header>
+      <ul className="quest-album-grid">
+        {albumQuests.map((quest, index) => {
           const post = mine.get(quest.id);
           const [tilt, x, spacing] = placements[index % placements.length];
           return (
@@ -47,11 +74,11 @@ export function GuestQuests({ mine, onCapture }: {
                   }
                   setSelected(quest);
                 }}
-                className="group flex w-full origin-top flex-col text-center focus-visible:outline-2 focus-visible:outline-offset-4"
+                className="group flex w-full origin-center flex-col text-center focus-visible:outline-2 focus-visible:outline-offset-4"
                 style={{ rotate: `${tilt}deg` }}
               >
-                <span className="block w-full bg-[#fffefa] px-2 pt-2 shadow-[0_1px_3px_#30392a26,0_4px_12px_#30392a20] transition-shadow group-hover:shadow-md motion-reduce:transition-none">
-                  <span className="relative grid aspect-square w-full place-items-center overflow-hidden bg-secondary">
+                <span className="quest-album-frame">
+                  <span className="quest-album-window" style={{ backgroundColor: colours[quest.id] }}>
                     {post?.kind === "video" ? (
                       <>
                         <video key={post.createdAt} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full object-cover" src={post.url + "#t=0.1"} muted playsInline preload="metadata" />
@@ -61,13 +88,20 @@ export function GuestQuests({ mine, onCapture }: {
                       // eslint-disable-next-line @next/next/no-img-element
                       <img alt="" className="absolute inset-0 size-full object-cover" src={post.url} loading="lazy" />
                     ) : (
-                      <span className="px-2 text-[clamp(1.25rem,6vw,1.9rem)] leading-none text-balance text-primary" style={captionFont.style}>
-                        {quest.prompt}
+                      <span className="quest-album-prompt">
+                        <svg viewBox="0 0 120 80" aria-hidden="true">
+                          <use href={`/illustrations/quest/stickers.svg#${quest.id}`} />
+                        </svg>
+                        <span>{quest.prompt}</span>
                       </span>
                     )}
                   </span>
-                  <span className="grid h-8 place-items-center text-primary">
-                    {post && <Check aria-hidden="true" className="size-5 stroke-[2.5]" />}
+                  <span className="quest-album-footer">
+                    {post ? (
+                      <span ref={post.id === postedId ? stamp : undefined} className="quest-album-stamp">
+                        <Check aria-hidden="true" size={14} /> Done
+                      </span>
+                    ) : quest.kind === "video" ? "Film" : "Photo"}
                   </span>
                 </span>
               </button>
@@ -75,6 +109,7 @@ export function GuestQuests({ mine, onCapture }: {
           );
         })}
       </ul>
+      </section>
       <dialog
         ref={dialog}
         aria-label="Completed quest preview"
@@ -89,7 +124,7 @@ export function GuestQuests({ mine, onCapture }: {
             <button type="button" aria-label="Close preview" onClick={() => dialog.current?.close()} className="pointer-events-auto grid size-11 place-items-center justify-self-end rounded-full bg-black/70 text-white focus-visible:outline-2">
               <X aria-hidden="true" className="size-5" />
             </button>
-            <figure className={`pointer-events-auto w-full bg-[#fffefa] p-3 shadow-xl ${polaroidMaxWidth}`} style={{ rotate: `${previewTilt}deg` }}>
+            <figure className={`pointer-events-auto w-full festive-print p-3 ${polaroidMaxWidth}`} style={{ rotate: `${previewTilt}deg` }}>
               {preview.kind === "video" ? (
                 <video className="block aspect-[4/5] w-full bg-black object-cover" src={preview.url} controls playsInline aria-label={preview.prompt} />
               ) : (

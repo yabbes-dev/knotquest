@@ -66,14 +66,14 @@ export function EventHome({ profile, onOpenCamera }: { profile: ReactNode; onOpe
           {profile}
         </div>
         <div data-guest-home-frame className="relative isolate" style={guestCardViewport}>
-          <div ref={invitation} className="relative size-full overflow-hidden rounded-[inherit]">
+          <div ref={invitation} className="festive-print relative size-full overflow-hidden rounded-[inherit] border-2 border-[var(--wedding-gold)]">
             <WeddingHero tall title={<>Anston<br />&amp;<br />Gayathri</>}>
               <p className="mt-2 text-xs tracking-[0.2em] uppercase">30 November 2025</p>
               <button
                 type="button"
                 onClick={onOpenCamera}
                 tabIndex={showingSchedule ? -1 : undefined}
-                className="mt-3 min-h-11 rounded-md border border-white/60 bg-black/40 px-4 text-sm font-medium text-white hover:bg-black/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="festive-action mt-3 min-h-11 rounded-full px-4 text-sm"
               >
                 Click a picture
               </button>
@@ -83,12 +83,12 @@ export function EventHome({ profile, onOpenCamera }: { profile: ReactNode; onOpe
           <section
             ref={schedule}
             id="event-schedule"
-            className="wedding-hero wedding-hero--tall inset-0 rounded-[inherit] after:hidden"
+            className="wedding-hero wedding-hero--tall inset-0 rounded-[inherit] border-2 border-[var(--wedding-gold)] after:hidden"
             style={{ position: "absolute", transform: "translateY(calc(100% + 5.5rem))", padding: "clamp(0.5rem, 3dvh, 1.5rem) 0.75rem" }}
             aria-labelledby="event-schedule-title"
           >
             <div className="w-full max-w-56">
-              <h2 id="event-schedule-title" className="font-script text-[clamp(1.75rem,9vw,3rem)] leading-none">Event schedule</h2>
+              <h2 id="event-schedule-title" className="festive-heading text-[clamp(1.5rem,7vw,2.4rem)] leading-none">Event schedule</h2>
               <ol className="mt-4 divide-y divide-white/30 border-y border-white/30 text-sm">
                 <li className="py-2">Wedding ceremony</li>
                 <li className="py-2">Reception</li>
@@ -99,7 +99,7 @@ export function EventHome({ profile, onOpenCamera }: { profile: ReactNode; onOpe
         </div>
         <button
           type="button"
-          className="flex min-h-11 items-center gap-1 self-start justify-self-center px-3 text-sm text-primary"
+          className="flex min-h-11 items-center gap-1 self-start justify-self-center px-3 text-sm text-[var(--wedding-cream)] focus-visible:outline-2"
           onClick={() => {
             const element = scroller.current;
             if (!element) return;

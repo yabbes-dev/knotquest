@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { WeddingMonogram } from "@/components/wedding-masthead";
 import { SELFIE } from "@/content/event";
 import { PHOTO_DWELL } from "@/lib/dwell";
 import { useVideoChecks, videoRevision } from "@/lib/video-playback";
@@ -120,36 +121,42 @@ export function HostApp() {
   const frames = (state?.submissions ?? []).filter((item) => item.questId !== SELFIE.id);
   const videoChecks = useVideoChecks(authed ? frames : []);
 
-  if (authed === null) return <main className="min-h-dvh bg-background" />;
+  if (authed === null) return <main className="festive-stage min-h-dvh" />;
 
   if (!authed) {
     return (
-      <main className="wedding-stripe flex min-h-dvh items-center justify-center p-6">
-        <Card className="w-full max-w-sm rounded-sm border shadow-none ring-0">
-          <CardHeader>
-            <CardTitle>Host</CardTitle>
-            <CardDescription>The pin for the evening.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form className="flex flex-col gap-4" onSubmit={(event) => void login(event)}>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="pin">Pin</Label>
-                <Input
-                  id="pin"
-                  value={pin}
-                  onChange={(event) => setPin(event.target.value)}
-                  inputMode="numeric"
-                  autoComplete="off"
-                  type="password"
-                />
-              </div>
-              {error ? <p className="text-sm text-destructive">{error}</p> : null}
-              <Button type="submit" disabled={busy || pin.length === 0}>
-                Open
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
+      <main className="festive-stage flex min-h-dvh flex-col">
+        <header className="festive-banner flex justify-center px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-4">
+          <WeddingMonogram />
+        </header>
+        <div className="grid flex-1 place-items-center p-5">
+          <Card className="festive-panel w-full max-w-sm rounded-xl ring-0">
+            <CardHeader>
+              <h1 className="festive-heading text-3xl">Host sign in</h1>
+              <CardDescription>Enter the PIN to manage the wedding Wall.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form className="flex flex-col gap-4" onSubmit={(event) => void login(event)}>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="pin">Host PIN</Label>
+                  <Input
+                    id="pin"
+                    className="h-11 bg-background text-base"
+                    value={pin}
+                    onChange={(event) => setPin(event.target.value)}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    type="password"
+                  />
+                </div>
+                {error ? <p role="alert" className="rounded-md bg-[var(--wedding-paper)] px-3 py-2 text-sm text-destructive">{error}</p> : null}
+                <Button type="submit" className="festive-action min-h-11" disabled={busy || pin.length === 0}>
+                  Sign in
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
       </main>
     );
   }
@@ -157,17 +164,17 @@ export function HostApp() {
   const seconds = state?.photoSeconds ?? PHOTO_DWELL.fallback;
 
   return (
-    <main className="min-h-dvh bg-background">
+    <main className="festive-stage min-h-dvh">
       <div className="mx-auto flex w-full max-w-lg flex-col gap-6 px-5 py-8">
         <div className="flex items-center justify-between gap-4">
-          <h1 className="font-heading text-4xl font-medium">Host</h1>
-          <Button variant="outline" render={<a href="/wall" />}>
+          <h1 className="festive-heading text-4xl">Host</h1>
+          <Button variant="outline" className="min-h-11 text-primary" render={<a href="/wall" />}>
             Open the wall
           </Button>
         </div>
-        <Card className="gap-3 rounded-none border-0 border-t bg-transparent py-4 shadow-none ring-0">
+        <Card className="festive-panel gap-3 rounded-xl px-4 py-4 ring-0">
           <CardHeader className="px-0">
-            <CardTitle className="text-2xl">Photo timer</CardTitle>
+            <CardTitle className="festive-heading text-xl">Photo timer</CardTitle>
             <CardDescription>Each photo stays up for {seconds} seconds. A video plays through.</CardDescription>
           </CardHeader>
           <CardContent className="flex gap-2 px-0">
@@ -179,17 +186,18 @@ export function HostApp() {
             </Button>
           </CardContent>
         </Card>
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
-        <Card className="gap-3 rounded-none border-0 border-t bg-transparent py-4 shadow-none ring-0">
+        {error ? <p role="alert" className="rounded-md bg-[var(--wedding-paper)] px-3 py-2 text-sm text-destructive">{error}</p> : null}
+        <Card className="festive-panel gap-3 rounded-xl px-4 py-4 ring-0">
           <CardHeader className="px-0">
-            <CardTitle className="text-2xl">Photo and video submissions</CardTitle>
+            <CardTitle className="festive-heading text-xl">Photo and video submissions</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3 px-0">
+          <CardContent className="flex flex-col gap-2 px-0">
+            {frames.length === 0 && <p className="text-sm text-muted-foreground">{state ? "No photos or videos yet." : "Loading submissions…"}</p>}
             {frames.map((submission) => (
-              <div key={submission.id} className="flex items-center justify-between gap-3 border-b py-2">
-                <div className="min-w-0">
+              <div key={submission.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 last:border-0">
+                <div className="min-w-0 flex-1 basis-36">
                   <p className="text-sm font-medium">{submission.guestName}</p>
-                  <p className="truncate text-sm text-muted-foreground">{submission.prompt || (submission.kind === "video" ? "A video" : "A photo")}</p>
+                  <p className="text-sm break-words text-muted-foreground">{submission.prompt || (submission.kind === "video" ? "A video" : "A photo")}</p>
                   {videoChecks[videoRevision(submission)] === "unplayable" && (
                     <p className="text-sm font-medium text-destructive">This browser couldn’t decode the video.</p>
                   )}

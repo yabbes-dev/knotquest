@@ -5,31 +5,31 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --paper: #f5f3ea;
-  --ink: #30392a;
+  --paper: var(--wedding-paper);
+  --ink: var(--wedding-ink);
   --olive: #4a5840;
   --wax: #818c6c;
   --well: #e5e8dc;
   --gallery: #283025;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --background: #f5f3ea;
-  --foreground: #30392a;
-  --card: #fbfaf5;
-  --card-foreground: #30392a;
-  --popover: #fbfaf5;
-  --popover-foreground: #30392a;
-  --primary: #4a5840;
-  --primary-foreground: #f5f3ea;
-  --secondary: #e3e7d8;
-  --secondary-foreground: #30392a;
-  --muted: #e5e8dc;
-  --muted-foreground: #56604f;
-  --accent: #e7ebdf;
-  --accent-foreground: #30392a;
-  --destructive: #9c3b32;
-  --border: #bfc4b0;
-  --input: #bfc4b0;
-  --ring: #4a5840;
+  --background: #fff9e8;
+  --foreground: var(--wedding-ink);
+  --card: var(--wedding-paper);
+  --card-foreground: var(--wedding-ink);
+  --popover: #fff9e8;
+  --popover-foreground: var(--wedding-ink);
+  --primary: var(--wedding-plum);
+  --primary-foreground: var(--wedding-cream);
+  --secondary: #f9dfeb;
+  --secondary-foreground: var(--wedding-ink);
+  --muted: #f3e5dc;
+  --muted-foreground: #6d4864;
+  --accent: #f9dfeb;
+  --accent-foreground: var(--wedding-ink);
+  --destructive: #a12543;
+  --border: #cfac99;
+  --input: #a67589;
+  --ring: var(--wedding-focus);
   --chart-1: #4a5840;
   --chart-2: #6e8f6a;
   --chart-3: #818c6c;
@@ -980,7 +980,7 @@ body {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(180deg, rgb(24 30 20 / 30%), rgb(24 30 20 / 62%));
+  background: linear-gradient(180deg, rgb(40 17 39 / 38%), rgb(40 17 39 / 75%));
   content: "";
 }
 

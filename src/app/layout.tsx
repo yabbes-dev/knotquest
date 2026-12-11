@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Allura, Cormorant_Garamond, Instrument_Sans } from "next/font/google";
 import "./globals.css";
+import "./wedding-theme.css";
 import { cn } from "@/lib/utils";
 
 const instrument = Instrument_Sans({ subsets: ["latin"], variable: "--font-sans" });
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F5F3EA",
+  themeColor: "#421c40",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

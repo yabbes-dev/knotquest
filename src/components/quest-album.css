@@ -1,0 +1,65 @@
+.quest-album {
+  min-height: 100%;
+  color: var(--wedding-ink);
+  background: var(--wedding-stage);
+}
+
+.quest-album-banner {
+  padding: max(1.35rem, env(safe-area-inset-top)) 1rem .85rem;
+  text-align: center;
+}
+
+.quest-album-banner h1 {
+  font: 800 clamp(3rem, 13vw, 4rem)/1 var(--wedding-display);
+  letter-spacing: -.055em;
+  text-shadow: 0 3px #ab456b;
+}
+
+.quest-album-banner p { margin-top: .35rem; font-size: .85rem; color: #ffe3b4; }
+
+.quest-album-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1.15rem .95rem;
+  padding: 1.4rem clamp(1rem, 5vw, 1.55rem) 2rem;
+}
+
+.quest-album-frame {
+  display: block;
+  width: 100%;
+  padding: .38rem .38rem 0;
+  background: var(--wedding-paper);
+  box-shadow: var(--wedding-print-shadow);
+}
+
+.quest-album-window {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 4.5;
+  overflow: hidden;
+  background-image: radial-gradient(#48233b19 .8px, transparent .9px);
+  background-size: 7px 7px;
+}
+
+.quest-album-prompt {
+  padding: .5rem;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .25rem;
+  font: 800 clamp(1rem, 4.4vw, 1.32rem)/1.03 var(--wedding-display);
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+
+.quest-album-prompt svg { width: 78%; max-width: 7rem; filter: drop-shadow(0 2px 0 #fff2cc); }
+.quest-album-footer { min-height: 1.65rem; display: grid; place-items: center; font-size: .72rem; font-weight: 600; }
+.quest-album-stamp { display: inline-flex; align-items: center; gap: .15rem; color: #33604e; transform: rotate(-5deg); }
+.quest-album-grid button:focus-visible { outline: 3px solid #ffdc84; }
+@media (prefers-reduced-motion: no-preference) {
+  .quest-album-grid button { transition: scale 120ms ease-out; }
+  .quest-album-grid button:active { scale: .97; }
+}

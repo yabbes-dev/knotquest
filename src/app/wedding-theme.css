@@ -1,0 +1,96 @@
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/bricolage-grotesque-800.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 800;
+}
+
+:root {
+  --wedding-plum: #421c40;
+  --wedding-deep: #281127;
+  --wedding-glow: #67324f;
+  --wedding-ink: #381733;
+  --wedding-paper: #fff6db;
+  --wedding-cream: #fff3cf;
+  --wedding-gold: #f4c368;
+  --wedding-marigold: #ffc34e;
+  --wedding-hibiscus: #f998b5;
+  --wedding-leaf: #acda9d;
+  --wedding-focus: #ab456b;
+  --wedding-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --wedding-stage: radial-gradient(ellipse at top, var(--wedding-glow), transparent 26rem), var(--wedding-plum);
+  --wedding-print-shadow: 2px 4px 0 #210c25, 0 8px 20px #210c2566;
+}
+
+.festive-stage {
+  background: var(--wedding-stage);
+  color: var(--wedding-cream);
+}
+
+.festive-heading {
+  font-family: var(--wedding-display);
+  font-weight: 800;
+  letter-spacing: -.045em;
+}
+
+.festive-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--wedding-cream);
+  border-bottom: 4px double var(--wedding-gold);
+}
+
+.festive-banner::before,
+.festive-banner::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  width: 34%;
+  max-width: 13rem;
+  height: 3rem;
+  background: url("/illustrations/garland.svg") center top / 100% auto no-repeat;
+  pointer-events: none;
+}
+
+.festive-banner::before { left: -3%; transform: rotate(12deg); }
+.festive-banner::after { right: -3%; transform: scaleX(-1) rotate(12deg); }
+
+.festive-panel {
+  background: var(--wedding-paper);
+  color: var(--wedding-ink);
+  border: 1px solid var(--wedding-gold);
+  box-shadow: var(--wedding-print-shadow);
+}
+
+.festive-print {
+  background-color: var(--wedding-paper);
+  color: var(--wedding-ink);
+  box-shadow: var(--wedding-print-shadow);
+}
+
+.festive-action {
+  background-color: var(--wedding-marigold);
+  color: var(--wedding-ink);
+  font-weight: 700;
+}
+
+.festive-action:enabled:hover { background-color: #ffda84; }
+.festive-action:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+
+.festive-tv {
+  background: radial-gradient(ellipse at 50% 40%, var(--wedding-plum), var(--wedding-deep) 85%);
+  color: var(--wedding-cream);
+}
+
+.festive-camera {
+  background-color: var(--wedding-deep);
+}
+
+.festive-camera button:focus-visible {
+  outline: 2px solid var(--wedding-gold);
+  outline-offset: 3px;
+}
+
+.festive-banner .wedding-monogram { color: var(--wedding-cream); }

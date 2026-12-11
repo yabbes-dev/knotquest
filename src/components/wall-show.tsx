@@ -96,11 +96,14 @@ export function WallShow() {
   }, [frameKey, frameKind, photoSeconds, single]);
 
   return (
-    <main className="grid h-dvh w-full place-items-center overflow-hidden bg-background" aria-label="Wedding Wall">
+    <main className="festive-tv grid h-dvh w-full place-items-center overflow-hidden" aria-label="Wedding Wall">
       {!frame ? (
-        <p className="px-6 text-center font-heading text-[clamp(1.5rem,5vw,3rem)] text-primary">
-          {state ? "Shared photos and clips will appear here." : "Opening the Wall…"}
-        </p>
+        <div className="px-6 text-center">
+          <h1 className="festive-heading text-[clamp(2rem,7vw,5rem)]">Wedding Wall</h1>
+          <p role="status" className="mt-3 text-[clamp(1rem,3vw,2rem)]">
+            {state ? "Shared photos and clips will appear here." : "Opening the Wall…"}
+          </p>
+        </div>
       ) : (
         <div className="isolate grid w-[min(76vw,54dvh)]">
           {Array.from({ length: Math.min(4, frames.length) }, (_, depth) => {
@@ -112,10 +115,10 @@ export function WallShow() {
                 key={`${post.id}:${post.createdAt}`}
                 ref={active ? activePrint : undefined}
                 aria-hidden={!active || undefined}
-                className="col-start-1 row-start-1 w-full self-start bg-[#fffefa] p-[clamp(0.75rem,2vmin,2rem)] shadow-[0_1px_3px_#30392a26,0_14px_38px_#30392a33]"
+                className="festive-print col-start-1 row-start-1 w-full self-start border border-[var(--wedding-gold)] p-[clamp(0.75rem,2vmin,2rem)]"
                 style={{ rotate: `${tilts[position % tilts.length]}deg`, zIndex: 4 - depth }}
               >
-                <div className="relative aspect-[4/5] overflow-hidden bg-[#30392a]">
+                <div className="relative aspect-[4/5] overflow-hidden bg-[var(--wedding-deep)]">
                   {post.kind === "photo" ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={post.url} alt="" className="absolute inset-0 size-full object-cover" />

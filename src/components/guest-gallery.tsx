@@ -20,7 +20,7 @@ function GalleryPrint({ id, index, children }: { id: string; index: number; chil
         width: "88%",
         marginTop: index === 0 ? 0 : "-0.85rem",
         padding: "0.85rem 0.85rem 1.1rem",
-        background: "#fffefa",
+        background: "var(--wedding-paper)",
         boxShadow: "0 1px 3px rgb(48 57 42 / 15%), 0 8px 18px rgb(48 57 42 / 16%)",
         rotate: `${right ? tilt : -tilt}deg`,
       }}
@@ -241,7 +241,7 @@ function PolaroidStack({ posts, renderPost }: {
   }
 
   const previous = posts[index - 1];
-  const printStyle = "bg-[#fffefa] p-3 shadow-[0_1px_3px_#30392a26,0_8px_18px_#30392a29] [&>p]:h-24 [&>p]:overflow-y-auto [&>p]:overscroll-none [&>p]:text-[1.4rem]";
+  const printStyle = "festive-print p-3 [&>p]:h-24 [&>p]:overflow-y-auto [&>p]:overscroll-none [&>p]:text-[1.4rem]";
 
   return (
     <div className="grid w-full justify-items-center px-6 py-6">
@@ -328,8 +328,8 @@ export function GuestGallery({ submissions, postedId, view }: {
   return (
     <section aria-label="Wall" className={view === "stack" && posts.length ? "grid min-h-full w-full place-items-center" : "w-full"}>
       {posts.length === 0 ? (
-        <div className="grid justify-items-center gap-3 px-5 py-16 text-center text-muted-foreground">
-          <Images aria-hidden="true" className="size-8 text-primary" />
+        <div className="grid justify-items-center gap-3 px-5 py-16 text-center text-[var(--wedding-cream)]">
+          <Images aria-hidden="true" className="size-8 text-[var(--wedding-gold)]" />
           <p>Shared photos and clips will appear here.</p>
         </div>
       ) : (

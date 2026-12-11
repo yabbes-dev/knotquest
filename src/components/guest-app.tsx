@@ -275,7 +275,7 @@ export function GuestApp() {
     startTransition(() => setCapturing("selfie"));
   }
 
-  if (booting) return <main className="min-h-dvh bg-background" />;
+  if (booting) return <main className="festive-stage min-h-dvh" />;
 
   if (showSelfieCamera && guest) {
     return (
@@ -298,10 +298,10 @@ export function GuestApp() {
   if (!atHome || !guest) {
     if (loggingIn) {
       return (
-        <main className="wedding-stripe flex min-h-dvh flex-col p-6">
-          <Card className="m-auto w-full max-w-sm rounded-sm border shadow-none ring-0">
+        <main className="festive-stage flex min-h-dvh flex-col px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-6">
+          <Card className="festive-panel m-auto w-full max-w-sm rounded-xl ring-0">
             <CardHeader>
-              <CardTitle>Already joined the party?</CardTitle>
+              <h1 className="festive-heading text-2xl">Already joined the party?</h1>
               <CardDescription>Use the name you entered the first time.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -310,6 +310,7 @@ export function GuestApp() {
                   <Label htmlFor="guest-name">Your name</Label>
                   <Input
                     id="guest-name"
+                    className="h-12 border-input bg-background text-base"
                     value={name}
                     onChange={(event) => setName(event.target.value)}
                     autoComplete="given-name"
@@ -318,11 +319,12 @@ export function GuestApp() {
                     maxLength={24}
                   />
                 </div>
-                {error ? <p className="text-sm text-destructive">{error}</p> : null}
+                {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
                 <div className="flex items-center justify-between">
                   <Button
                     type="button"
                     variant="ghost"
+                    className="min-h-11"
                     onClick={() => {
                       setLoggingIn(false);
                       setError(null);
@@ -330,7 +332,7 @@ export function GuestApp() {
                   >
                     Back
                   </Button>
-                  <Button type="submit" disabled={!name.trim() || savingName}>
+                  <Button type="submit" className="festive-action min-h-11" disabled={!name.trim() || savingName}>
                     Login
                   </Button>
                 </div>
@@ -342,22 +344,23 @@ export function GuestApp() {
     }
 
     return (
-      <main className="min-h-dvh bg-background">
-        <header className="wedding-stripe flex justify-center px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-5">
+      <main className="festive-stage min-h-dvh">
+        <header className="festive-banner flex justify-center px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-4">
           <WeddingMonogram />
         </header>
-        <WeddingHero title="Today we choose each other forever" />
-        <div className="mx-auto w-full max-w-sm px-6 pt-5 pb-10">
+        <WeddingHero title="Anston &amp; Gayathri">
+          <p className="mt-3 text-xs tracking-[0.18em] uppercase">30 November 2025</p>
+        </WeddingHero>
+        <div className="festive-panel relative mx-auto -mt-4 mb-8 w-[calc(100%-2rem)] max-w-sm rounded-xl p-5">
           <header className="mb-7 text-center">
-            <h2 className="font-heading text-4xl font-medium leading-none">Anston &amp; Gayathri</h2>
-            <p className="mt-3 text-xs tracking-[0.18em] uppercase">30 November 2025</p>
+            <h2 className="festive-heading text-2xl leading-tight">Join the wedding album</h2>
           </header>
           <form className="flex flex-col gap-5" onSubmit={(event) => void saveName(event)}>
             <div className="flex flex-col gap-2">
               <Label htmlFor="guest-name">Your name</Label>
               <Input
                 id="guest-name"
-                className="h-12 rounded-none border-x-0 border-t-0 bg-transparent px-0 text-base shadow-none"
+                className="h-12 border-input bg-background px-3 text-base shadow-none"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 autoComplete="given-name"
@@ -366,25 +369,25 @@ export function GuestApp() {
                 maxLength={24}
               />
             </div>
-            {error ? <p className="text-sm text-destructive">{error}</p> : null}
+            {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
             <div className="flex items-center gap-4 border-y border-border py-4">
               {selfie ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img className="size-20 shrink-0 rounded-full border border-border object-cover p-1" src={selfie.url} alt="Your outfit selfie" />
+                <img className="festive-print size-20 shrink-0 -rotate-6 border-[5px] border-b-[11px] border-[var(--wedding-paper)] object-cover" src={selfie.url} alt="Your outfit selfie" />
               ) : (
-                <span className="grid size-16 shrink-0 place-items-center rounded-full bg-secondary text-primary"><Camera aria-hidden="true" /></span>
+                <span className="festive-print grid size-20 shrink-0 -rotate-6 place-items-center border-[5px] border-b-[11px] border-[var(--wedding-paper)] bg-secondary text-primary"><Camera aria-hidden="true" /></span>
               )}
               <div>
-                <h2 className="font-heading text-2xl font-semibold">OOTD</h2>
+                <h2 className="festive-heading text-xl">OOTD</h2>
                 <p className="text-sm text-muted-foreground">Your selfie and shared photos may appear on the Wall and on the wedding screen.</p>
                 {!selfie && (
-                  <Button type="button" variant="link" className="mt-1 h-10 px-0" disabled={savingName} onClick={() => void beginSelfie()}>
+                  <Button type="button" variant="link" className="mt-1 min-h-11 px-0 underline" disabled={savingName} onClick={() => void beginSelfie()}>
                     Take the selfie
                   </Button>
                 )}
               </div>
             </div>
-            <Button type="submit" className="h-12 w-full rounded-full" disabled={!name.trim() || !selfie || savingName}>
+            <Button type="submit" className="festive-action h-12 w-full rounded-full" disabled={!name.trim() || !selfie || savingName}>
               Continue <ArrowRightIcon />
             </Button>
             <p className="text-sm text-muted-foreground">
@@ -392,7 +395,7 @@ export function GuestApp() {
               <Button
                 type="button"
                 variant="link"
-                className="h-auto px-0"
+                className="min-h-11 px-1 underline"
                 onClick={() => {
                   setLoggingIn(true);
                   setError(null);
@@ -409,10 +412,10 @@ export function GuestApp() {
 
   if (!state) {
     return (
-      <main className="wedding-stripe flex min-h-dvh flex-col p-6">
-        <Card className="m-auto w-full max-w-sm rounded-sm border shadow-none ring-0">
+      <main className="festive-stage flex min-h-dvh flex-col px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-6">
+        <Card className="festive-panel m-auto w-full max-w-sm rounded-xl ring-0">
           <CardHeader>
-            <CardTitle>Aavarté</CardTitle>
+            <CardTitle className="festive-heading text-2xl">Aavarté</CardTitle>
             <CardDescription>{error ?? "One moment."}</CardDescription>
           </CardHeader>
         </Card>
@@ -430,7 +433,7 @@ export function GuestApp() {
 
   return (
     <main data-guest-viewport ref={guestShell} className={cn(
-      "mx-auto flex w-full flex-col overflow-hidden bg-background",
+      "festive-stage mx-auto flex w-full flex-col overflow-hidden",
       !camera && "max-w-md pb-[env(safe-area-inset-bottom)]",
       tab === "wall" && !camera ? "h-dvh" : "h-[var(--capture-height,100dvh)]",
     )}>
@@ -453,9 +456,9 @@ export function GuestApp() {
           <EventHome profile={profile} onOpenCamera={openWallCamera} />
         ) : (
           <>
-            <header className="shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 text-center">
-              <h1 className="font-script text-5xl leading-tight text-primary">{tab === "quest" ? "Quest" : "Wall"}</h1>
-            </header>
+            {tab === "wall" && <header className="festive-banner shrink-0 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-2 text-center">
+              <h1 className="festive-heading text-5xl leading-tight">Wall</h1>
+            </header>}
             <div
               ref={guestScroll}
               className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-none"
@@ -463,17 +466,17 @@ export function GuestApp() {
               {tab === "wall" ? (
                 <GuestGallery submissions={state.submissions} postedId={postedId} view="stack" />
               ) : (
-                <GuestQuests mine={mine} onCapture={setCamera} />
+                <GuestQuests postedId={postedId} mine={mine} onCapture={setCamera} />
               )}
             </div>
             {tab === "wall" && (
               <div className="flex shrink-0 justify-center px-4 pt-2 pb-3">
                 <button
                   type="button"
-                  className="grid justify-items-center gap-1.5 rounded-lg px-3 text-center text-sm font-medium text-primary focus-visible:outline-2"
+                  className="grid justify-items-center gap-1.5 rounded-lg px-3 text-center text-sm font-medium focus-visible:outline-2"
                   onClick={openWallCamera}
                 >
-                  <span className="grid size-11 place-items-center rounded-full bg-secondary">
+                  <span className="festive-action grid size-11 place-items-center rounded-full">
                     <Camera aria-hidden="true" className="size-5" />
                   </span>
                   <span>Take a photo and add it to the stack</span>

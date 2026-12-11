@@ -416,11 +416,12 @@ export function CaptureStage({
       <button
         type="button"
         className={cn(
-          "pointer-events-auto relative flex size-[76px] items-center justify-center rounded-full border-4 border-[#a1aa87] bg-[#F5F3EA] text-[#30392a] shadow-[0_4px_0_#626e51,0_7px_16px_#0008] transition-[transform,box-shadow] duration-150 ease-out select-none touch-none disabled:opacity-40 active:enabled:translate-y-0.5 active:enabled:shadow-[0_2px_0_#626e51] motion-reduce:transition-none",
-          stage === "recording" && "border-primary/25 bg-primary text-primary-foreground shadow-none active:enabled:translate-y-0 active:enabled:shadow-none",
+          "pointer-events-auto relative flex size-[76px] items-center justify-center rounded-full border-4 border-[var(--wedding-gold)] bg-[var(--wedding-cream)] text-[var(--wedding-ink)] shadow-[0_4px_0_#a96239,0_7px_16px_#0008] transition-[transform,box-shadow] duration-150 ease-out select-none touch-none disabled:opacity-40 active:enabled:translate-y-0.5 active:enabled:shadow-[0_2px_0_#a96239] motion-reduce:transition-none",
+          stage === "recording" && "border-[var(--wedding-hibiscus)] bg-[var(--wedding-plum)] text-white shadow-none active:enabled:translate-y-0 active:enabled:shadow-none",
+          reviewing && "bg-[var(--wedding-marigold)]",
         )}
         disabled={stage === "starting" || stage === "sending" || (reviewing && sendDisabled)}
-        aria-label={reviewing ? "Post to Wall" : stage === "recording" ? "Stop recording" : videoQuest ? "Record video" : "Take photo"}
+        aria-label={reviewing ? (photoOnly ? "Use selfie" : "Post to Wall") : stage === "recording" ? "Stop recording" : videoQuest ? "Record video" : "Take photo"}
         onPointerDown={reviewing || photoOnly || videoQuest ? undefined : onShutterDown}
         onPointerUp={reviewing || videoQuest ? undefined : onShutterUp}
         onPointerCancel={reviewing || videoQuest ? undefined : onShutterUp}
@@ -435,7 +436,7 @@ export function CaptureStage({
         {videoQuest && stage === "live" ? <span className="text-xs font-semibold">Record</span> : null}
         {stage === "recording" ? (
           <>
-            <svg aria-hidden="true" viewBox="0 0 76 76" className="pointer-events-none absolute -inset-1 size-[76px] -rotate-90 text-[#dbe2c7]">
+            <svg aria-hidden="true" viewBox="0 0 76 76" className="pointer-events-none absolute -inset-1 size-[76px] -rotate-90 text-[var(--wedding-hibiscus)]">
               <circle cx="38" cy="38" r="35.5" pathLength="1" fill="none" stroke="currentColor" strokeWidth="4"
                 strokeDasharray="1" strokeDashoffset={progress} />
             </svg>
@@ -445,7 +446,7 @@ export function CaptureStage({
         {reviewing ? (
           <span data-capture-send className="flex flex-col items-center gap-0.5 text-xs font-semibold">
             <Send aria-hidden="true" className="size-5" />
-            Post
+            {photoOnly ? "Use selfie" : "Post"}
           </span>
         ) : null}
       </button>
@@ -465,7 +466,7 @@ export function CaptureStage({
   return (
     <div
       ref={captureRoot}
-      className="relative min-h-0 flex-1 overflow-hidden bg-black text-white"
+      className="festive-camera relative min-h-0 flex-1 overflow-hidden text-white"
     >
       <div className="absolute inset-0 overflow-hidden">
         <video
@@ -503,13 +504,13 @@ export function CaptureStage({
         {!photoOnly && stage === "starting" && error ? (
           <div className="absolute inset-x-4 top-1/2 z-10 -translate-y-1/2 text-center text-sm text-white">
             <p role="alert">{error}</p>
-            <button type="button" className="pointer-events-auto mt-1 min-h-11 rounded-full bg-white px-4 text-black" onClick={() => setAttempt((value) => value + 1)}>
+            <button type="button" className="pointer-events-auto mt-1 min-h-11 rounded-full festive-action px-4" onClick={() => setAttempt((value) => value + 1)}>
               Try again
             </button>
           </div>
         ) : null}
       </div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/90 via-black/60 to-transparent pt-8 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#180c1b]/95 via-[#180c1b]/65 to-transparent pt-8 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {stage === "sending" ? <p role="status" className="pb-2 text-center text-sm">Posting…</p> : null}
         {error && (photoOnly || stage !== "starting") ? <p role="alert" className="px-6 pb-2 text-center text-sm text-red-200">{error}</p> : null}
         {photoOnly && stage === "starting" && error ? (
@@ -522,7 +523,7 @@ export function CaptureStage({
         {reviewing ? (
           <div className="mx-auto w-full max-w-md px-5 pb-3">
             {quest.custom ? (
-              <label className="block text-sm font-medium">
+              <label className="festive-panel block rounded-lg px-3 py-2 text-sm font-medium">
                 Caption
                 <input
                   data-capture-caption
