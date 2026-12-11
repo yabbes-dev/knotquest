@@ -417,7 +417,7 @@ export function CaptureStage({
         type="button"
         className={cn(
           "pointer-events-auto relative flex size-[76px] items-center justify-center rounded-full border-4 border-[var(--wedding-gold)] bg-[var(--wedding-cream)] text-[var(--wedding-ink)] shadow-[0_4px_0_#a96239,0_7px_16px_#0008] transition-[transform,box-shadow] duration-150 ease-out select-none touch-none disabled:opacity-40 active:enabled:translate-y-0.5 active:enabled:shadow-[0_2px_0_#a96239] motion-reduce:transition-none",
-          stage === "recording" && "border-[var(--wedding-hibiscus)] bg-[var(--wedding-plum)] text-white shadow-none active:enabled:translate-y-0 active:enabled:shadow-none",
+          stage === "recording" && "border-[var(--wedding-hibiscus)] bg-[var(--wedding-maroon)] text-white shadow-none active:enabled:translate-y-0 active:enabled:shadow-none",
           reviewing && "bg-[var(--wedding-marigold)]",
         )}
         disabled={stage === "starting" || stage === "sending" || (reviewing && sendDisabled)}
@@ -510,7 +510,7 @@ export function CaptureStage({
           </div>
         ) : null}
       </div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#180c1b]/95 via-[#180c1b]/65 to-transparent pt-8 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#28090f]/95 via-[#28090f]/65 to-transparent pt-8 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {stage === "sending" ? <p role="status" className="pb-2 text-center text-sm">Posting…</p> : null}
         {error && (photoOnly || stage !== "starting") ? <p role="alert" className="px-6 pb-2 text-center text-sm text-red-200">{error}</p> : null}
         {photoOnly && stage === "starting" && error ? (

@@ -29,7 +29,6 @@ export function GuestQuests({ mine, onCapture, postedId }: {
   onCapture: (quest: Quest) => void;
 }) {
   const stamp = useRef<HTMLSpanElement>(null);
-  const completed = albumQuests.filter((quest) => mine.has(quest.id)).length;
 
   useEffect(() => {
     if (!stamp.current || !window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
@@ -52,10 +51,9 @@ export function GuestQuests({ mine, onCapture, postedId }: {
 
   return (
     <>
-      <section className="quest-album" aria-labelledby="quest-title">
-      <header className="festive-banner quest-album-banner">
-        <h1 id="quest-title">Quest</h1>
-        <p>{completed} of {albumQuests.length} captured</p>
+      <section className="quest-album" aria-labelledby="bingo-title">
+      <header className="guest-page-title">
+        <h1 id="bingo-title">Bingo</h1>
       </header>
       <ul className="quest-album-grid">
         {albumQuests.map((quest, index) => {
@@ -97,11 +95,11 @@ export function GuestQuests({ mine, onCapture, postedId }: {
                     )}
                   </span>
                   <span className="quest-album-footer">
-                    {post ? (
+                    {post && (
                       <span ref={post.id === postedId ? stamp : undefined} className="quest-album-stamp">
                         <Check aria-hidden="true" size={14} /> Done
                       </span>
-                    ) : quest.kind === "video" ? "Film" : "Photo"}
+                    )}
                   </span>
                 </span>
               </button>
@@ -112,7 +110,7 @@ export function GuestQuests({ mine, onCapture, postedId }: {
       </section>
       <dialog
         ref={dialog}
-        aria-label="Completed quest preview"
+        aria-label="Completed bingo card preview"
         onClose={() => setSelected(null)}
         onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();

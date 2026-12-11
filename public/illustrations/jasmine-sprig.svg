@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="100" viewBox="0 0 128 100" fill="none">
+  <defs>
+    <g id="bud">
+      <path d="M0 0c-6-2-8-10-5-17C1-15 5-7 0 0Z" fill="#f3deb5"/>
+      <path d="M0 0c3-4 3-10-1-16C-5-11-6-5 0 0Z" fill="#fff2d6"/>
+      <path d="m-4-4 4 2 3-3-1 6-4 1Z" fill="#91946b"/>
+    </g>
+  </defs>
+  <path d="M-5 3c22 8 33 23 48 36s35 22 55 21" stroke="#c69a62" stroke-width="1.5"/>
+  <g opacity=".84">
+    <use href="#bud" transform="translate(20 18) rotate(151)"/>
+    <use href="#bud" transform="translate(31 28) rotate(31)"/>
+    <use href="#bud" transform="translate(39 36) rotate(163)"/>
+    <use href="#bud" transform="translate(51 45) rotate(42)"/>
+    <use href="#bud" transform="translate(61 51) rotate(154)"/>
+    <use href="#bud" transform="translate(73 56) rotate(55) scale(.9)"/>
+    <use href="#bud" transform="translate(84 59) rotate(137) scale(.8)"/>
+    <use href="#bud" transform="translate(96 60) rotate(88) scale(.74)"/>
+  </g>
+</svg>

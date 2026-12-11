@@ -1,14 +1,19 @@
 import { useState, type ReactNode } from "react";
 import Image from "next/image";
-import { Camera, RotateCw } from "lucide-react";
+import { Camera, Sparkle } from "lucide-react";
 
 export function EventHome({ profile, onOpenCamera }: { profile: ReactNode; onOpenCamera: () => void }) {
   const [showingSchedule, setShowingSchedule] = useState(false);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
+    <div className="event-stage relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
       <div className="flex shrink-0 justify-end">{profile}</div>
-      <div className="my-auto grid shrink-0 place-items-center gap-6 py-5">
+      <div className="event-stage__album relative mx-auto my-auto grid shrink-0 place-items-center py-5">
+        <span className="event-sparkles" aria-hidden="true">
+          <Sparkle className="absolute left-0 top-1 size-4" />
+          <Sparkle className="absolute -left-2 top-5 size-2" />
+          <Sparkle className="absolute -right-2 bottom-6 size-3" />
+        </span>
         <button
           type="button"
           data-guest-home-frame
@@ -20,7 +25,7 @@ export function EventHome({ profile, onOpenCamera }: { profile: ReactNode; onOpe
         >
           <span className="event-polaroid__print">
             <span className="event-polaroid__face event-polaroid__front" aria-hidden={showingSchedule}>
-              <span className="relative block min-h-0 overflow-hidden bg-[var(--wedding-plum)]">
+              <span className="relative block min-h-0 overflow-hidden bg-[var(--wedding-maroon)]">
                 <Image
                   src="/illustrations/anston-and-gayathri.jpg"
                   alt=""
@@ -51,9 +56,6 @@ export function EventHome({ profile, onOpenCamera }: { profile: ReactNode; onOpe
             </span>
           </span>
         </button>
-        <span aria-hidden="true" className="flex items-center gap-1.5 text-xs">
-          <RotateCw size={14} /> {showingSchedule ? "Tap to see the photo" : "Tap for the schedule"}
-        </span>
       </div>
       <button
         type="button"

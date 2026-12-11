@@ -452,8 +452,8 @@ export function GuestApp() {
           <EventHome profile={profile} onOpenCamera={openWallCamera} />
         ) : (
           <>
-            {tab === "wall" && <header className="festive-banner shrink-0 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-2 text-center">
-              <h1 className="festive-heading text-5xl leading-tight">Wall</h1>
+            {tab === "wall" && <header className="guest-page-title shrink-0">
+              <h1>Wall</h1>
             </header>}
             <div
               ref={guestScroll}

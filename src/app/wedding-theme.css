@@ -6,24 +6,30 @@
 }
 
 :root {
-  --wedding-plum: #421c40;
-  --wedding-deep: #281127;
-  --wedding-glow: #67324f;
-  --wedding-ink: #381733;
+  --wedding-maroon: #701c2a;
+  --wedding-deep: #400e17;
+  --wedding-glow: #a3333e;
+  --wedding-ink: #43171c;
   --wedding-paper: #fff6db;
   --wedding-cream: #fff3cf;
   --wedding-gold: #f4c368;
   --wedding-marigold: #ffc34e;
   --wedding-hibiscus: #f998b5;
   --wedding-leaf: #acda9d;
-  --wedding-focus: #ab456b;
+  --wedding-focus: #a62e43;
   --wedding-display: "Bricolage Grotesque", system-ui, sans-serif;
-  --wedding-stage: radial-gradient(ellipse at top, var(--wedding-glow), transparent 26rem), var(--wedding-plum);
-  --wedding-print-shadow: 2px 4px 0 #210c25, 0 8px 20px #210c2566;
+  --wedding-stage: radial-gradient(ellipse at top, var(--wedding-glow), transparent 26rem), var(--wedding-maroon);
+  --wedding-weave:
+    linear-gradient(to right, #f4c36870 0 2px, transparent 2px 5px, #fff3cf48 5px 6px, transparent 6px),
+    repeating-linear-gradient(0deg, transparent 0 5px, #fff3cf06 5px 6px),
+    repeating-linear-gradient(90deg, transparent 0 4px, #400e1712 4px 5px);
+  --wedding-print-shadow: 2px 4px 0 #300a12, 0 8px 20px #300a1266;
 }
 
 .festive-stage {
-  background: var(--wedding-stage);
+  background: url("/illustrations/kasavu-stitches.svg") right .75rem bottom 11% / 4.5rem auto no-repeat,
+    url("/illustrations/jasmine-sprig.svg") left bottom 14% / 5rem auto no-repeat,
+    var(--wedding-weave), var(--wedding-stage);
   color: var(--wedding-cream);
 }
 
@@ -50,7 +56,7 @@
   width: 34%;
   max-width: 13rem;
   height: 3rem;
-  background: url("/illustrations/garland.svg") center top / 100% auto no-repeat;
+  background: url("/illustrations/jasmine-sprig.svg") center top / 100% auto no-repeat;
   pointer-events: none;
 }
 
@@ -80,12 +86,14 @@
 .festive-action:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
 
 .festive-tv {
-  background: radial-gradient(ellipse at 50% 40%, var(--wedding-plum), var(--wedding-deep) 85%);
+  background: url("/illustrations/jasmine-sprig.svg") left bottom 9% / min(17vw, 15rem) auto no-repeat,
+    url("/illustrations/kasavu-stitches.svg") right 3% bottom 4% / 15vmin auto no-repeat,
+    var(--wedding-weave), radial-gradient(ellipse at 50% 40%, var(--wedding-maroon), var(--wedding-deep) 85%);
   color: var(--wedding-cream);
 }
 
 .festive-camera {
-  background-color: var(--wedding-deep);
+  background: var(--wedding-weave), var(--wedding-deep);
 }
 
 .festive-camera button:focus-visible {
@@ -133,7 +141,7 @@
 
 .album-nav__tab[aria-current="page"] .album-nav__ticket {
   color: var(--wedding-cream);
-  background: var(--wedding-plum);
+  background: var(--wedding-maroon);
   border-color: var(--wedding-ink);
   box-shadow: 2px 2px var(--wedding-gold);
   transform: rotate(-3deg);
@@ -144,7 +152,7 @@
 
 .event-polaroid {
   display: block;
-  width: min(100%, 20rem, max(13.5rem, 42dvh));
+  width: 100%;
   aspect-ratio: 4 / 5;
   color: var(--wedding-ink);
   perspective: 80rem;
@@ -187,4 +195,70 @@
 .event-polaroid__back {
   place-items: center;
   transform: rotateY(180deg);
+}
+
+.event-stage {
+  background:
+    url("/illustrations/jasmine-sprig.svg") left max(.5rem, env(safe-area-inset-top)) / clamp(6rem, 27vw, 8rem) auto no-repeat,
+    var(--wedding-weave),
+    var(--wedding-stage);
+}
+
+.event-stage::before,
+.event-stage::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.event-stage::before {
+  inset: 0;
+  background:
+    url("/illustrations/kasavu-stitches.svg") 74% 14% / clamp(4rem, 19vw, 6rem) auto no-repeat,
+    url("/illustrations/kasavu-stitches.svg") 8% 87% / clamp(3.5rem, 16vw, 5rem) auto no-repeat,
+    linear-gradient(to left, #f4c36845 0 1px, transparent 1px 4px, #fff3cf22 4px 5px, transparent 5px);
+  opacity: .7;
+}
+
+.event-stage::after {
+  right: 0;
+  bottom: 8%;
+  width: clamp(5.5rem, 23vw, 7rem);
+  aspect-ratio: 128 / 100;
+  background: url("/illustrations/jasmine-sprig.svg") center / contain no-repeat;
+  transform: rotate(180deg);
+  opacity: .78;
+}
+
+.event-stage__album {
+  width: min(calc(100% - 1rem), 20rem, max(13.5rem, 42dvh));
+}
+
+.guest-page-title {
+  padding: max(1rem, env(safe-area-inset-top)) 1rem .5rem;
+  color: var(--wedding-cream);
+  text-align: center;
+  font: 800 3rem/1.1 var(--wedding-display);
+  letter-spacing: -.045em;
+}
+
+.event-sparkles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--wedding-gold);
+}
+
+.event-sparkles svg { fill: currentColor; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .event-sparkles svg { animation: wedding-twinkle 2s ease-in-out 2; }
+  .event-sparkles svg:nth-child(2) { animation-delay: .35s; }
+  .event-sparkles svg:nth-child(3) { animation-delay: .65s; }
+}
+
+@keyframes wedding-twinkle {
+  0%, 100% { opacity: .8; }
+  50% { opacity: 1; transform: scale(1.25) rotate(12deg); }
 }

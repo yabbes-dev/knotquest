@@ -1,21 +1,7 @@
 .quest-album {
   min-height: 100%;
   color: var(--wedding-ink);
-  background: var(--wedding-stage);
 }
-
-.quest-album-banner {
-  padding: max(1.35rem, env(safe-area-inset-top)) 1rem .85rem;
-  text-align: center;
-}
-
-.quest-album-banner h1 {
-  font: 800 clamp(3rem, 13vw, 4rem)/1 var(--wedding-display);
-  letter-spacing: -.055em;
-  text-shadow: 0 3px #ab456b;
-}
-
-.quest-album-banner p { margin-top: .35rem; font-size: .85rem; color: #ffe3b4; }
 
 .quest-album-grid {
   display: grid;
@@ -40,7 +26,7 @@
   width: 100%;
   aspect-ratio: 4 / 4.5;
   overflow: hidden;
-  background-image: radial-gradient(#48233b19 .8px, transparent .9px);
+  background-image: radial-gradient(#60202a19 .8px, transparent .9px);
   background-size: 7px 7px;
 }
 
