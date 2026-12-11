@@ -50,7 +50,12 @@
   text-wrap: balance;
 }
 
-.quest-album-prompt svg { width: 78%; max-width: 7rem; filter: drop-shadow(0 2px 0 #fff2cc); }
+.quest-album-prompt svg { width: 58%; max-width: 5rem; filter: drop-shadow(0 2px 0 #fff2cc); }
+.quest-album-description {
+  font: 600 clamp(.7rem, 3vw, .875rem)/1.2 var(--wedding-display);
+  letter-spacing: normal;
+}
+
 .quest-album-footer { min-height: 1.65rem; display: grid; place-items: center; font-size: .72rem; font-weight: 600; }
 .quest-album-stamp { display: inline-flex; align-items: center; gap: .15rem; color: #33604e; transform: rotate(-5deg); }
 .quest-album-grid button:focus-visible { outline: 3px solid #ffdc84; }

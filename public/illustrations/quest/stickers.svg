@@ -42,13 +42,12 @@
       <path d="m73 17 29-11q6-1 4 4L78 22q-9 11-18 6t13-11Z" fill="#efad57"/>
     </g>
   </symbol>
-  <symbol id="popcorn-catch" viewBox="0 0 120 80">
+  <symbol id="mundu-adjustment" viewBox="0 0 120 80">
     <g stroke="#43171c" stroke-width="2.5" stroke-linejoin="round">
-      <path d="M31 46q-5-8 3-12 1-8 10-5 6-7 12 1 8-5 12 2 8-1 9 10" fill="#fff1ae"/>
-      <path d="m28 40 49-6-4 34-32 6Z" fill="#fff0c9"/>
-      <path d="m35 40 8 31 7-1-5-32m14-1 2 32 7-1 1-33" fill="#e5536b" stroke="none"/>
-      <path d="M69 14q-4-7 2-9 4-5 8 1 7-1 7 5 3 6-4 8-6 3-8-3Z" fill="#ffdc72"/>
-      <path d="m79 26 6-4m-1 10 9-5" fill="none"/>
+      <path d="M37 13h46l7 54H30Z" fill="#fff7df"/>
+      <path d="M32 58h56l2 9H30Z" fill="#e1ae46"/>
+      <path d="m49 13 3 45h8l-3-45Z" fill="#e1ae46"/>
+      <path d="M36 21h48M68 23l4 28" fill="none" stroke-linecap="round"/>
     </g>
   </symbol>
   <symbol id="cheek-kiss" viewBox="0 0 120 80">
@@ -58,12 +57,13 @@
       <path d="M90 13q-9-9-2-12 4-1 6 3 3-5 7-3 6 5-11 12Z" fill="#ffd76e"/>
     </g>
   </symbol>
-  <symbol id="childhood-pose" viewBox="0 0 120 80">
-    <g transform="rotate(-9 58 40)" stroke="#43171c" stroke-width="2.5">
-      <rect x="25" y="8" width="71" height="60" rx="2" fill="#fff1cb"/><path d="M31 14h59v42H31z" fill="#acd5ab"/>
-      <circle cx="47" cy="31" r="7" fill="#b87450"/><circle cx="69" cy="29" r="8" fill="#cf9668"/>
-      <path d="m34 54 4-12q8-10 18-3l5 15Z" fill="#ed7084"/><path d="m55 54 4-14q9-10 20-2l8 16Z" fill="#ffbe41"/>
-      <path d="m75 41 6-10-2-7m2 7 5-6" fill="none" stroke-linecap="round"/>
+  <symbol id="crack-a-smile" viewBox="0 0 120 80">
+    <g stroke="#43171c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M37 24H23v13m60-13h14v13M23 51v13h14m60-13v13H83" fill="none"/>
+      <circle cx="60" cy="44" r="20" fill="#ffdc72"/>
+      <path d="M49 41q4-6 8 0m6 0q4-6 8 0" fill="none"/>
+      <path d="M51 48h18q-9 12-18 0Z" fill="#fff1cb"/>
+      <path d="M84 9v8m-4-4h8" stroke="#a23345"/>
     </g>
   </symbol>
   <symbol id="dance-move" viewBox="0 0 120 80">

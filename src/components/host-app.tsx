@@ -61,13 +61,13 @@ export function HostApp() {
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(payload?.error ?? "That pin doesn't open it.");
+        setError(payload?.error ?? "Incorrect PIN. Try again.");
         return;
       }
       setAuthed(true);
       await load();
     } catch {
-      setError("The host page can't reach the evening.");
+      setError("Couldn’t connect to the host page. Try again.");
     } finally {
       setBusy(false);
     }
@@ -83,7 +83,7 @@ export function HostApp() {
       body: JSON.stringify({ seconds }),
     });
     if (!response.ok) {
-      setError("The timer didn't change.");
+      setError("Couldn’t update the photo duration. Try again.");
       await load();
       return;
     }
@@ -91,11 +91,11 @@ export function HostApp() {
   }
 
   async function remove(id: string) {
-    if (!window.confirm("Delete this photo? It can't be brought back.")) return;
+    if (!window.confirm("Delete this post permanently? This removes it from the guest Wall and TV Wall.")) return;
     setError(null);
     const response = await fetch(`/api/submissions/${id}`, { method: "DELETE" });
     if (!response.ok) {
-      setError("That photo stayed where it was.");
+      setError("Couldn’t delete this post. Try again.");
       return;
     }
     setState((current) =>
@@ -112,7 +112,7 @@ export function HostApp() {
       body: JSON.stringify({ hidden }),
     });
     if (!response.ok) {
-      setError("That frame stayed where it was.");
+      setError("Couldn’t update the visibility of this post. Try again.");
       return;
     }
     await load();
@@ -174,8 +174,8 @@ export function HostApp() {
         </div>
         <Card className="festive-panel gap-3 rounded-none px-4 py-4 ring-0">
           <CardHeader className="px-0">
-            <CardTitle className="festive-heading text-xl">Photo timer</CardTitle>
-            <CardDescription>Each photo stays up for {seconds} seconds. A video plays through.</CardDescription>
+            <CardTitle className="festive-heading text-xl">Time per photo on the TV Wall</CardTitle>
+            <CardDescription>Each photo stays up for {seconds} seconds. Videos play to the end.</CardDescription>
           </CardHeader>
           <CardContent className="flex gap-2 px-0">
             <Button type="button" variant="outline" disabled={!state || seconds <= PHOTO_DWELL.min} onClick={() => void setDwell(seconds - 1)}>
@@ -199,10 +199,10 @@ export function HostApp() {
                   <p className="text-sm font-medium">{submission.guestName}</p>
                   <p className="text-sm break-words text-muted-foreground">{submission.prompt || (submission.kind === "video" ? "A video" : "A photo")}</p>
                   {videoChecks[videoRevision(submission)] === "unplayable" && (
-                    <p className="text-sm font-medium text-destructive">This browser couldn’t decode the video.</p>
+                    <p className="text-sm font-medium text-destructive">This browser couldn’t play the video. The TV Wall skips posts marked unplayable.</p>
                   )}
                   {videoChecks[videoRevision(submission)] === "unchecked" && (
-                    <p className="text-sm text-muted-foreground">Video playback could not be verified.</p>
+                    <p className="text-sm text-muted-foreground">Video playback couldn’t be verified.</p>
                   )}
                 </div>
                 <div className="flex shrink-0 gap-2">

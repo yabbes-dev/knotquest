@@ -50,6 +50,7 @@ export function CaptureStage({
   const [caption, setCaption] = useState("");
   const [progress, setProgress] = useState(0);
   const [attempt, setAttempt] = useState(0);
+  const [retaking, setRetaking] = useState(false);
   const [canFlipCamera, setCanFlipCamera] = useState(false);
   const [activeFacing, setActiveFacing] = useState(facing);
 
@@ -326,6 +327,7 @@ export function CaptureStage({
   }
 
   function discard() {
+    setRetaking(true);
     setPreviewBlob(null);
     setReviewUrl(null);
     setCaption("");
@@ -359,7 +361,7 @@ export function CaptureStage({
       const response = await fetch("/api/submissions", { method: "POST", body });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(payload?.error ?? "That didn't send. The wifi may be busy. Try again.");
+        setError(payload?.error ?? "Couldn’t post. Your capture is still here. Try again.");
         setStage("review");
         return;
       }
@@ -367,7 +369,7 @@ export function CaptureStage({
       setCaption("");
       onSaved(submission);
     } catch {
-      setError("That didn't send. The wifi may be busy. Try again.");
+      setError("Couldn’t post. Your capture is still here. Try again.");
       setStage("review");
     } finally {
       onSendingChange?.(false);
@@ -398,7 +400,7 @@ export function CaptureStage({
             className="pointer-events-auto flex size-11 items-center justify-center rounded-full bg-black/55 text-white"
             onClick={discard}
             disabled={stage === "sending"}
-            aria-label="Discard and retake"
+            aria-label="Retake"
           >
             <X />
           </button>
@@ -446,7 +448,7 @@ export function CaptureStage({
         {reviewing ? (
           <span data-capture-send className="flex flex-col items-center gap-0.5 text-xs font-semibold">
             <Send aria-hidden="true" className="size-5" />
-            {photoOnly ? "Use selfie" : "Post"}
+            {photoOnly ? "Use selfie" : "Post to Wall"}
           </span>
         ) : null}
       </button>
@@ -511,6 +513,7 @@ export function CaptureStage({
         ) : null}
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#28090f]/95 via-[#28090f]/65 to-transparent pt-8 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {retaking && stage === "live" && !error ? <p role="status" className="pb-2 text-center text-sm">Thalaruthu, Ramankutty!</p> : null}
         {stage === "sending" ? <p role="status" className="pb-2 text-center text-sm">Posting…</p> : null}
         {error && (photoOnly || stage !== "starting") ? <p role="alert" className="px-6 pb-2 text-center text-sm text-red-200">{error}</p> : null}
         {photoOnly && stage === "starting" && error ? (
@@ -531,9 +534,13 @@ export function CaptureStage({
                   onChange={(event) => setCaption(event.target.value)}
                   maxLength={80}
                   required
-                  placeholder="Add a caption"
+                  placeholder="Sadhya scene, take one."
+                  aria-describedby="capture-caption-suggestion"
                   className="pointer-events-auto mt-1 min-h-11 w-full rounded-md border border-primary/35 bg-card px-3 text-base font-normal text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary"
                 />
+                <span id="capture-caption-suggestion" className="mt-1 block text-xs font-normal text-muted-foreground">
+                  For a sadhya photo, try “Athenthaada ninakku choru vendaathathu?”
+                </span>
               </label>
             ) : photoOnly ? (
               <p className="text-center text-base">{quest.prompt}</p>

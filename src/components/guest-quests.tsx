@@ -19,8 +19,8 @@ const bingoGoal = 5;
 const albumQuests = QUESTS.filter((quest) => !quest.custom);
 const colours: Record<string, string> = {
   "instant-duet": "var(--wedding-marigold)", "final-touch": "var(--wedding-hibiscus)",
-  "first-bite": "var(--wedding-leaf)", "popcorn-catch": "#ffd074",
-  "cheek-kiss": "#ffacb7", "childhood-pose": "#acdabb",
+  "first-bite": "var(--wedding-leaf)", "mundu-adjustment": "#ffd074",
+  "cheek-kiss": "#ffacb7", "crack-a-smile": "#acdabb",
   "dance-move": "#ffbf5b", "matching-outfits": "#f7a6ce",
 };
 
@@ -56,7 +56,7 @@ export function GuestQuests({ mine, onCapture, postedId }: {
       <section className="quest-album" aria-labelledby="bingo-title">
       <header className="guest-page-title">
         <h1 id="bingo-title">Bingo!</h1>
-        <p className="mt-2 font-sans text-xs font-medium tracking-normal">Complete 5 prompts to win a personalised gift.</p>
+        <p className="mt-2 font-sans text-xs font-medium tracking-normal">Complete any 5 prompts to win a personalised gift.</p>
         <div
           className="bingo-progress"
           role="progressbar"
@@ -73,6 +73,16 @@ export function GuestQuests({ mine, onCapture, postedId }: {
             </span>
           ))}
         </div>
+        <p role="status" className="mt-2 font-sans text-sm font-semibold tracking-normal">
+          {completedCards >= bingoGoal
+            ? "Adichu mole! Bingo complete."
+            : `${completedCards} of ${bingoGoal} complete`}
+        </p>
+        {postedId && [...mine.values()].some((post) => post.id === postedId) && (
+          <p role="status" className="mt-1 font-sans text-xs font-medium tracking-normal">
+            Bingo card complete. Posted to the Wall.
+          </p>
+        )}
       </header>
       <ul className="quest-album-grid">
         {albumQuests.map((quest, index) => {
@@ -110,6 +120,7 @@ export function GuestQuests({ mine, onCapture, postedId }: {
                           <use href={`/illustrations/quest/stickers.svg#${quest.id}`} />
                         </svg>
                         <span>{quest.prompt}</span>
+                        {quest.description && <span className="quest-album-description">{quest.description}</span>}
                       </span>
                     )}
                   </span>

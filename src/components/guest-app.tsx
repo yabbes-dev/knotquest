@@ -136,7 +136,7 @@ export function GuestApp() {
       }
       load()
         .catch(() => {
-          if (!stop) setError("Can't reach the wedding just now. Try again in a moment.");
+          if (!stop) setError("Couldn’t load the album. Try again.");
         })
         .finally(() => {
           if (!stop) setBooting(false);
@@ -201,7 +201,7 @@ export function GuestApp() {
       setName(next.name);
       return next;
     } catch {
-      setError("Can't reach the wedding just now. Try again in a moment.");
+      setError("Couldn’t load the album. Try again.");
       return null;
     } finally {
       setSavingName(false);
@@ -237,7 +237,7 @@ export function GuestApp() {
       const response = await fetch(`/api/guests?name=${encodeURIComponent(trimmed)}`, { cache: "no-store" });
       const payload = (await response.json()) as GuestSession & { error?: string };
       if (!response.ok || !payload.id) {
-        setError(payload.error ?? "We don't have that name.");
+        setError(payload.error ?? "We couldn’t find that name. Enter the name you used when you joined.");
         return;
       }
       const next = { id: payload.id, name: payload.name };
@@ -248,7 +248,7 @@ export function GuestApp() {
       setLoggingIn(false);
       setAtHome(true);
     } catch {
-      setError("Can't reach the wedding just now. Try again in a moment.");
+      setError("Couldn’t load the album. Try again.");
     } finally {
       setSavingName(false);
     }
@@ -301,7 +301,7 @@ export function GuestApp() {
           <Card className="festive-panel m-auto w-full max-w-sm rounded-none ring-0">
             <CardHeader className="mx-4 border-b-4 border-double border-[var(--wedding-gold)] px-0 pb-4 text-center">
               <h1 className="festive-heading text-2xl">Already joined the party?</h1>
-              <CardDescription>Use the name you entered the first time.</CardDescription>
+              <CardDescription>Enter the name you used when you joined.</CardDescription>
             </CardHeader>
             <CardContent>
               <form className="flex flex-col gap-4" onSubmit={(event) => void logIn(event)}>
@@ -332,7 +332,7 @@ export function GuestApp() {
                     Back
                   </Button>
                   <Button type="submit" className="festive-action min-h-11" disabled={!name.trim() || savingName}>
-                    Login
+                    {savingName ? "Logging in…" : "Log in"}
                   </Button>
                 </div>
               </form>
@@ -374,17 +374,17 @@ export function GuestApp() {
                 <span className="festive-print grid size-20 shrink-0 -rotate-6 place-items-center border-[5px] border-b-[11px] border-[var(--wedding-paper)] bg-[var(--wedding-hibiscus)] text-primary"><Camera aria-hidden="true" /></span>
               )}
               <div>
-                <h2 className="festive-heading text-xl">OOTD</h2>
+                <h2 className="festive-heading text-xl">Outfit selfie</h2>
                 <p className="text-sm text-muted-foreground">Your selfie and shared photos may appear on the Wall and on the wedding screen.</p>
                 {!selfie && (
                   <Button type="button" variant="link" className="mt-1 min-h-11 px-0 underline" disabled={savingName} onClick={() => void beginSelfie()}>
-                    Take the selfie
+                    Take a selfie
                   </Button>
                 )}
               </div>
             </div>
             <Button type="submit" className="festive-action h-12 w-full rounded-full" disabled={!name.trim() || !selfie || savingName}>
-              Continue <ArrowRightIcon />
+              {savingName ? "Joining…" : "Join the album"} <ArrowRightIcon />
             </Button>
             <p className="text-sm text-muted-foreground">
               Already joined the party?{" "}
@@ -397,7 +397,7 @@ export function GuestApp() {
                   setError(null);
                 }}
               >
-                Login
+                Log in
               </Button>
             </p>
           </form>
@@ -412,7 +412,7 @@ export function GuestApp() {
         <Card className="festive-panel m-auto w-full max-w-sm rounded-none ring-0">
           <CardHeader>
             <CardTitle className="festive-heading text-2xl">Aavarté</CardTitle>
-            <CardDescription>{error ?? "One moment."}</CardDescription>
+            <CardDescription>{error ?? "Loading the wedding album…"}</CardDescription>
           </CardHeader>
         </Card>
       </main>
@@ -454,6 +454,7 @@ export function GuestApp() {
           <>
             {tab === "wall" && <header className="guest-page-title shrink-0">
               <h1>Wall</h1>
+              {postedId && <p role="status" className="mt-2 font-sans text-sm font-medium tracking-normal">Posted to the Wall.</p>}
             </header>}
             <div
               ref={guestScroll}
@@ -475,7 +476,7 @@ export function GuestApp() {
                   <span className="festive-action grid size-11 place-items-center rounded-full">
                     <Camera aria-hidden="true" className="size-5" />
                   </span>
-                  <span>Take a photo and add it to the stack</span>
+                  <span>Post to the Wall</span>
                 </button>
               </div>
             )}

@@ -16,11 +16,11 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return json({ error: "That pin doesn't open it." }, 400);
+    return json({ error: "Incorrect PIN. Try again." }, 400);
   }
   const pin = (body as { pin?: unknown }).pin;
   if (typeof pin !== "string" || !pinMatches(pin)) {
-    return json({ error: "That pin doesn't open it." }, 401);
+    return json({ error: "Incorrect PIN. Try again." }, 401);
   }
   const token = hostToken();
   if (!token) return json({ error: "HOST_PIN is not set on the server." }, 500);

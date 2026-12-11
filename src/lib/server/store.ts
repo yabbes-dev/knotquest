@@ -94,6 +94,7 @@ function extensionOf(storagePath: string | null): string | null {
 }
 
 function toSubmission(row: SubmissionRow): StoredSubmission {
+  const quest = questById(row.quest_id);
   return {
     id: row.id,
     guestId: row.guest_id,
@@ -103,7 +104,7 @@ function toSubmission(row: SubmissionRow): StoredSubmission {
     ext: extensionOf(row.storage_path) ?? "",
     hidden: row.hidden,
     createdAt: row.created_at,
-    prompt: row.prompt?.trim() || questById(row.quest_id)?.prompt || "",
+    prompt: quest?.description ? quest.prompt : row.prompt?.trim() || quest?.prompt || "",
   };
 }
 
@@ -223,7 +224,7 @@ export async function saveSubmission(input: {
   const ext = photoExt ?? videoExt ?? ".jpg";
   const kind: QuestKind = photoExt ? "photo" : "video";
   if (quest.kind === "video" && kind !== "video") {
-    return { ok: false, error: "Record a video for this quest.", status: 400 };
+    return { ok: false, error: "Record a video for this Bingo card.", status: 400 };
   }
   const db = supabase();
 
@@ -235,7 +236,7 @@ export async function saveSubmission(input: {
   if (quest.custom) {
     prompt = (input.prompt ?? "").trim().replace(/\s+/g, " ");
     if (prompt.length < 1 || prompt.length > 80) {
-      return { ok: false, error: "Write a short prompt, up to 80 letters.", status: 400 };
+      return { ok: false, error: "Enter a caption of up to 80 characters.", status: 400 };
     }
   }
 

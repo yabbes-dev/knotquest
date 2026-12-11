@@ -330,7 +330,7 @@ export function GuestGallery({ submissions, postedId, view }: {
       {posts.length === 0 ? (
         <div className="grid justify-items-center gap-3 px-5 py-16 text-center text-[var(--wedding-cream)]">
           <Images aria-hidden="true" className="size-8 text-[var(--wedding-gold)]" />
-          <p>Shared photos and clips will appear here.</p>
+          <p>First frame is yours. Share a photo or video to start the Wall.</p>
         </div>
       ) : (
         view === "stack" ? (

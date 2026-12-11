@@ -101,7 +101,7 @@ export function WallShow() {
         <div className="px-6 text-center">
           <h1 className="festive-heading text-[clamp(2rem,7vw,5rem)]">Wedding Wall</h1>
           <p role="status" className="mt-3 text-[clamp(1rem,3vw,2rem)]">
-            {state ? "Shared photos and clips will appear here." : "Opening the Wall…"}
+            {state ? "Photos and videos will appear here as guests share them." : "Opening the Wall…"}
           </p>
         </div>
       ) : (

@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   const guestId = String(form.get("guestId") ?? "");
   const questId = String(form.get("questId") ?? "");
   const file = form.get("file");
-  if (!(file instanceof File)) return json({ error: "There's no photo to send." }, 400);
+  if (!(file instanceof File)) return json({ error: "There’s no photo or video to post." }, 400);
 
   const bytes = Buffer.from(await file.arrayBuffer());
   const result = await saveSubmission({
