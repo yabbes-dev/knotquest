@@ -2,7 +2,7 @@ import { isMp4Video, isWebmVideo } from "@/lib/server/video-format";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { questById, type QuestKind } from "@/content/event";
+import { QUESTS, questById, type QuestKind } from "@/content/event";
 import { PHOTO_DWELL, photoSeconds } from "@/lib/dwell";
 
 const BUCKET = "knotquest";
@@ -194,16 +194,17 @@ export async function setHidden(id: string, hidden: boolean): Promise<boolean> {
   return (data ?? []).length > 0;
 }
 
-export async function deleteSubmission(id: string): Promise<boolean> {
+export async function deleteSubmission(id: string, ownerId?: string): Promise<boolean> {
   const db = supabase();
-  const existing = await db.from("submissions").select("id, storage_path").eq("id", id).maybeSingle();
-  fail(existing.error);
-  if (!existing.data) return false;
-  const removed = await db.from("submissions").delete().eq("id", id).select("id");
+  const deletion = db.from("submissions").delete().eq("id", id);
+  if (ownerId) {
+    deletion.eq("guest_id", ownerId).in("quest_id", QUESTS.filter((quest) => !quest.custom).map((quest) => quest.id));
+  }
+  const removed = await deletion.select("storage_path").maybeSingle();
   fail(removed.error);
-  if ((removed.data ?? []).length === 0) return false;
-  if (existing.data.storage_path) {
-    await db.storage.from(BUCKET).remove([existing.data.storage_path]);
+  if (!removed.data) return false;
+  if (removed.data.storage_path) {
+    await db.storage.from(BUCKET).remove([removed.data.storage_path]);
   }
   return true;
 }

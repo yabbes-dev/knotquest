@@ -150,7 +150,7 @@ export function HostApp() {
                   />
                 </div>
                 {error ? <p role="alert" className="rounded-md bg-[var(--wedding-paper)] px-3 py-2 text-sm text-destructive">{error}</p> : null}
-                <Button type="submit" className="festive-action min-h-11" disabled={busy || pin.length === 0}>
+                <Button type="submit" disabled={busy || pin.length === 0}>
                   Sign in
                 </Button>
               </form>
@@ -168,7 +168,7 @@ export function HostApp() {
       <div className="mx-auto flex w-full max-w-lg flex-col gap-6 px-5 py-8">
         <div className="flex items-center justify-between gap-4">
           <h1 className="festive-heading text-4xl">Host</h1>
-          <Button variant="outline" className="min-h-11 text-primary" render={<a href="/wall" />}>
+          <Button variant="outline" render={<a href="/wall" />}>
             Open the wall
           </Button>
         </div>

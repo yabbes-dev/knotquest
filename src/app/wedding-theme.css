@@ -76,15 +76,6 @@
   box-shadow: var(--wedding-print-shadow);
 }
 
-.festive-action {
-  background-color: var(--wedding-marigold);
-  color: var(--wedding-ink);
-  font-weight: 700;
-}
-
-.festive-action:enabled:hover { background-color: #ffda84; }
-.festive-action:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
-
 .festive-tv {
   background: url("/illustrations/jasmine-sprig.svg") left bottom 9% / min(17vw, 15rem) auto no-repeat,
     url("/illustrations/kasavu-stitches.svg") right 3% bottom 4% / 15vmin auto no-repeat,
@@ -139,13 +130,44 @@
   border: 1px solid transparent;
 }
 
-.album-nav__tab[aria-current="page"] .album-nav__ticket {
+.album-nav__tab[aria-current="page"] .album-nav__ticket,
+.ticket-action.ticket-action--primary {
   color: var(--wedding-cream);
   background: var(--wedding-maroon);
   border-color: var(--wedding-ink);
   box-shadow: 2px 2px var(--wedding-gold);
   transform: rotate(-3deg);
 }
+
+.ticket-action {
+  min-height: 2.75rem;
+  padding-inline: .8rem;
+  border: 1px solid var(--wedding-ink);
+  border-radius: 0;
+  background: var(--wedding-paper);
+  color: var(--wedding-ink);
+  box-shadow: 2px 2px var(--wedding-gold);
+  font-family: var(--wedding-display);
+  font-weight: 800;
+}
+
+.ticket-action--icon { padding-inline: 0; }
+
+.ticket-action.ticket-action--danger {
+  color: var(--wedding-maroon);
+  border-color: var(--wedding-maroon);
+}
+
+.ticket-action:enabled:hover { filter: brightness(1.08); }
+.ticket-action:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.ticket-action:enabled:active { box-shadow: 1px 1px var(--wedding-gold); }
+.ticket-action--primary svg { color: var(--wedding-marigold); }
+
+.ticket-action.ticket-action--camera {
+  background: var(--wedding-marigold);
+  box-shadow: 3px 4px 0 var(--wedding-deep);
+}
+.ticket-action--camera svg { color: var(--wedding-maroon); }
 
 .album-nav__tab[aria-current="page"] svg { color: var(--wedding-marigold); }
 .album-nav__tab:focus-visible { outline: 2px solid var(--wedding-focus); outline-offset: -2px; }

@@ -394,7 +394,7 @@ export function CaptureStage({
         {reviewing ? (
           <button
             type="button"
-            className="pointer-events-auto flex size-11 items-center justify-center rounded-full bg-black/55 text-white"
+            className="pointer-events-auto flex size-11 items-center justify-center ticket-action ticket-action--icon"
             onClick={discard}
             disabled={stage === "sending"}
             aria-label="Retake"
@@ -404,7 +404,7 @@ export function CaptureStage({
         ) : (
           <button
             type="button"
-            className="pointer-events-auto flex size-11 items-center justify-center rounded-full bg-black/55 text-white"
+            className="pointer-events-auto flex size-11 items-center justify-center ticket-action ticket-action--icon"
             onClick={onClose}
             aria-label="Close camera"
           >
@@ -417,7 +417,7 @@ export function CaptureStage({
         className={cn(
           "pointer-events-auto relative flex size-[76px] items-center justify-center rounded-full border-4 border-[var(--wedding-gold)] bg-[var(--wedding-cream)] text-[var(--wedding-ink)] shadow-[0_4px_0_#a96239,0_7px_16px_#0008] transition-[transform,box-shadow] duration-150 ease-out select-none touch-none disabled:opacity-40 active:enabled:translate-y-0.5 active:enabled:shadow-[0_2px_0_#a96239] motion-reduce:transition-none",
           stage === "recording" && "border-[var(--wedding-hibiscus)] bg-[var(--wedding-maroon)] text-white shadow-none active:enabled:translate-y-0 active:enabled:shadow-none",
-          reviewing && "bg-[var(--wedding-marigold)]",
+          reviewing && "ticket-action ticket-action--primary",
         )}
         disabled={stage === "starting" || stage === "sending" || (reviewing && sendDisabled)}
         aria-label={reviewing ? (photoOnly ? "Use selfie" : "Post to Wall") : stage === "recording" ? "Stop recording" : videoQuest ? "Record video" : "Take photo"}
@@ -452,7 +452,7 @@ export function CaptureStage({
       {stage === "live" && canFlipCamera ? (
         <button
           type="button"
-          className="pointer-events-auto grid size-11 place-items-center justify-self-end rounded-full bg-black/55 text-white"
+          className="pointer-events-auto grid size-11 place-items-center justify-self-end ticket-action ticket-action--icon"
           aria-label={activeFacing === "user" ? "Switch to rear camera" : "Switch to front camera"}
           onClick={flipCamera}
         >
@@ -503,7 +503,7 @@ export function CaptureStage({
         {!photoOnly && stage === "starting" && error ? (
           <div className="absolute inset-x-4 top-1/2 z-10 -translate-y-1/2 text-center text-sm text-white">
             <p role="alert">{error}</p>
-            <button type="button" className="pointer-events-auto mt-1 min-h-11 rounded-full festive-action px-4" onClick={() => setAttempt((value) => value + 1)}>
+            <button type="button" className="pointer-events-auto mt-1 min-h-11 ticket-action ticket-action--primary px-4" onClick={() => setAttempt((value) => value + 1)}>
               Try again
             </button>
           </div>
@@ -515,7 +515,7 @@ export function CaptureStage({
         {error && (photoOnly || stage !== "starting") ? <p role="alert" className="px-6 pb-2 text-center text-sm text-red-200">{error}</p> : null}
         {photoOnly && stage === "starting" && error ? (
           <div className="flex justify-center pb-3">
-            <button type="button" className="pointer-events-auto text-sm underline" onClick={() => setAttempt((value) => value + 1)}>
+            <button type="button" className="pointer-events-auto ticket-action px-4 text-sm" onClick={() => setAttempt((value) => value + 1)}>
               Try again
             </button>
           </div>

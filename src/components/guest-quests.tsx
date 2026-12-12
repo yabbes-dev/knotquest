@@ -24,11 +24,14 @@ const colours: Record<string, string> = {
   "dance-move": "#ffbf5b", "matching-outfits": "#f7a6ce",
 };
 
-export function GuestQuests({ mine, onCapture, postedId }: {
+export function GuestQuests({ mine, onCapture, onDeleted, postedId }: {
   postedId: string | null;
   mine: ReadonlyMap<string, Submission>;
+  onDeleted: (id: string) => void;
   onCapture: (quest: Quest) => void;
 }) {
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const stamp = useRef<HTMLSpanElement>(null);
   const completedCards = albumQuests.filter((quest) => mine.has(quest.id)).length;
 
@@ -50,6 +53,22 @@ export function GuestQuests({ mine, onCapture, postedId }: {
     if (preview && element && !element.open) element.showModal();
     if (!preview && element?.open) element.close();
   }, [preview]);
+
+  async function deleteEntry(id: string) {
+    if (deleting || !window.confirm("Delete this entry from Bingo and the Wall?")) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      const response = await fetch(`/api/submissions/${id}`, { method: "DELETE" });
+      if (!response.ok && response.status !== 404) throw new Error();
+      dialog.current?.close();
+      onDeleted(id);
+    } catch {
+      setDeleteError("Couldn’t delete this entry. Try again.");
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   return (
     <>
@@ -141,15 +160,16 @@ export function GuestQuests({ mine, onCapture, postedId }: {
       <dialog
         ref={dialog}
         aria-label="Completed bingo card preview"
-        onClose={() => setSelected(null)}
+        onClose={() => { setSelected(null); setDeleteError(""); }}
+        onCancel={(event) => { if (deleting) event.preventDefault(); }}
         onClick={(event) => {
-          if (event.target === event.currentTarget) event.currentTarget.close();
+          if (!deleting && event.target === event.currentTarget) event.currentTarget.close();
         }}
         className="fixed inset-0 m-auto max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-none bg-transparent text-foreground outline-none backdrop:bg-black/70"
       >
         {preview && selected && (
           <div className="pointer-events-none grid justify-items-center gap-6 px-6 py-3">
-            <button type="button" aria-label="Close preview" onClick={() => dialog.current?.close()} className="pointer-events-auto grid size-11 place-items-center justify-self-end rounded-full bg-black/70 text-white focus-visible:outline-2">
+            <button type="button" disabled={deleting} aria-label="Close preview" onClick={() => dialog.current?.close()} className="pointer-events-auto grid size-11 place-items-center justify-self-end ticket-action ticket-action--icon focus-visible:outline-2">
               <X aria-hidden="true" className="size-5" />
             </button>
             <figure className={`pointer-events-auto w-full festive-print p-3 ${polaroidMaxWidth}`} style={{ rotate: `${previewTilt}deg` }}>
@@ -163,12 +183,16 @@ export function GuestQuests({ mine, onCapture, postedId }: {
                 {preview.prompt}
               </figcaption>
             </figure>
-            <Button className="pointer-events-auto min-h-11 justify-self-center rounded-full" onClick={() => {
+            <Button disabled={deleting} className="pointer-events-auto justify-self-center" onClick={() => {
               dialog.current?.close();
               onCapture(selected);
             }}>
               <Camera aria-hidden="true" /> Capture again
             </Button>
+            <Button type="button" variant="destructive" disabled={deleting} className="pointer-events-auto" onClick={() => void deleteEntry(preview.id)}>
+              {deleting ? "Deleting…" : "Delete"}
+            </Button>
+            {deleteError && <p role="alert" className="rounded bg-black/80 px-3 py-2 text-white">{deleteError}</p>}
           </div>
         )}
       </dialog>

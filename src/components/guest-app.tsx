@@ -276,7 +276,9 @@ export function GuestApp() {
               {tab === "wall" ? (
                 <GuestGallery submissions={state.submissions} postedId={postedId} view="stack" />
               ) : (
-                <GuestQuests postedId={postedId} mine={mine} onCapture={setCamera} />
+                <GuestQuests postedId={postedId} mine={mine} onCapture={setCamera} onDeleted={(id) => {
+                  setState((current) => current && { ...current, submissions: current.submissions.filter((item) => item.id !== id) });
+                }} />
               )}
             </div>
             {tab === "wall" && (
@@ -286,7 +288,7 @@ export function GuestApp() {
                   className="grid justify-items-center gap-1.5 rounded-lg px-3 text-center text-sm font-medium focus-visible:outline-2"
                   onClick={openWallCamera}
                 >
-                  <span className="festive-action grid size-11 place-items-center rounded-full">
+                  <span className="ticket-action ticket-action--primary ticket-action--icon ticket-action--camera grid size-11 place-items-center">
                     <Camera aria-hidden="true" className="size-5" />
                   </span>
                   <span>Post to the Wall</span>

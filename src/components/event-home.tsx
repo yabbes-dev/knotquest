@@ -72,7 +72,7 @@ export function EventHome({ profile, onOpenCamera }: { profile: ReactNode; onOpe
         onClick={onOpenCamera}
         className="grid shrink-0 justify-items-center gap-1.5 self-center rounded-lg px-3 text-center text-sm font-medium focus-visible:outline-2"
       >
-        <span className="festive-action grid size-11 place-items-center rounded-full">
+        <span className="ticket-action ticket-action--primary ticket-action--icon ticket-action--camera grid size-11 place-items-center">
           <Camera aria-hidden="true" size={20} />
         </span>
         <span>Post to the Wall</span>
