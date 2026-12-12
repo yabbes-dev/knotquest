@@ -36,7 +36,7 @@ export function GuestProfile({
           <DropdownMenuLabel>{name}</DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={onLogout}>Log out</DropdownMenuItem>
+        <DropdownMenuItem onClick={onLogout}>Forget this device</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

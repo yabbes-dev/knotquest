@@ -1,8 +1,9 @@
 "use client";
 
-import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ArrowRightIcon, Camera } from "lucide-react";
+import { Camera } from "lucide-react";
+import { GuestChallenge, challengeSiteKey } from "@/components/guest-challenge";
 import { CaptureStage } from "@/components/capture-stage";
 import { EventHome } from "@/components/event-home";
 import { GuestQuests } from "@/components/guest-quests";
@@ -10,7 +11,7 @@ import { GuestGallery } from "@/components/guest-gallery";
 import { GuestNav, type GuestTab } from "@/components/guest-nav";
 import { GuestProfile } from "@/components/guest-profile";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { QUESTS, SELFIE, type Quest } from "@/content/event";
@@ -19,20 +20,24 @@ import { cn } from "@/lib/utils";
 import type { EveningState, GuestSession, Submission } from "@/lib/types";
 import "@/app/guest-transitions.css";
 
-const GUEST_KEY = "card-guest";
-const STAY_KEY = "card-stay-welcome";
 const TAB_ORDER: GuestTab[] = ["event", "quest", "wall"];
 
 export function GuestApp() {
   const [booting, setBooting] = useState(true);
   const [guest, setGuest] = useState<GuestSession | null>(null);
   const [state, setState] = useState<EveningState | null>(null);
-  const [capturing, setCapturing] = useState<"selfie" | null>(null);
+  const [pending, setPending] = useState<"quest" | "camera" | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [returning, setReturning] = useState(false);
+  const [nameError, setNameError] = useState("");
+  useEffect(() => {
+    if (pending) dialog.current?.showModal();
+  }, [pending]);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [challengeToken, setChallengeToken] = useState("");
+  const [challengeAttempt, setChallengeAttempt] = useState(0);
   const [savingName, setSavingName] = useState(false);
-  const [atHome, setAtHome] = useState(false);
-  const [loggingIn, setLoggingIn] = useState(false);
   const [tab, setTab] = useState<GuestTab>("event");
 
   const [camera, setCamera] = useState<Quest | null>(null);
@@ -43,6 +48,10 @@ export function GuestApp() {
   const tabRequest = useRef(0);
 
   function changeTab(next: GuestTab) {
+    if (next === "quest" && !guest) {
+      setPending("quest");
+      return;
+    }
     const request = ++tabRequest.current;
     tabTransition.current?.skipTransition();
     if (next === tab) return;
@@ -119,29 +128,23 @@ export function GuestApp() {
 
   useEffect(() => {
     let stop = false;
-    queueMicrotask(() => {
-      if (stop) return;
-      const raw = localStorage.getItem(GUEST_KEY);
-      if (raw) {
-        try {
-          const parsed = JSON.parse(raw) as GuestSession;
-          if (parsed?.id && parsed?.name) {
-            setGuest(parsed);
-            setName(parsed.name);
-            setAtHome(sessionStorage.getItem(STAY_KEY) !== "1");
-          }
-        } catch {
-          localStorage.removeItem(GUEST_KEY);
+    async function restore() {
+      try {
+        const response = await fetch("/api/guests", { cache: "no-store" });
+        if (response.ok && !stop) {
+          const saved = await response.json() as GuestSession;
+          if (stop) return;
+          setGuest(saved);
+          setName(saved.name);
         }
+        if (!stop) await load();
+      } catch {
+        if (!stop) setError("Couldn’t load the album. Try again.");
+      } finally {
+        if (!stop) setBooting(false);
       }
-      load()
-        .catch(() => {
-          if (!stop) setError("Couldn’t load the album. Try again.");
-        })
-        .finally(() => {
-          if (!stop) setBooting(false);
-        });
-    });
+    }
+    void restore();
     return () => {
       stop = true;
     };
@@ -165,9 +168,6 @@ export function GuestApp() {
   }, [guest, state]);
 
   const selfie = mine.get(SELFIE.id) ?? null;
-  const showSelfieCamera = capturing === "selfie" && !selfie;
-  if (capturing === "selfie" && selfie) setCapturing(null);
-
   function showPostedSubmission(submission: Submission) {
     setState((current) => current && {
       ...current,
@@ -175,235 +175,48 @@ export function GuestApp() {
     });
   }
 
-  async function claimName() {
-    const trimmed = name.trim().replace(/\s+/g, " ");
-    if (!trimmed) {
-      setError("Enter your name.");
-      return null;
-    }
-    if (guest && guest.name.localeCompare(trimmed, undefined, { sensitivity: "accent" }) === 0) return guest;
+  async function enterName(event: React.FormEvent) {
+    event.preventDefault();
+    if (savingName) return;
     setSavingName(true);
-    setError(null);
+    setNameError("");
     try {
       const response = await fetch("/api/guests", {
-        method: guest ? "PATCH" : "POST",
+        method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(guest ? { id: guest.id, name: trimmed } : { name: trimmed }),
+        body: JSON.stringify({ name, returning, challengeToken }),
       });
-      const payload = (await response.json()) as GuestSession & { error?: string };
-      if (!response.ok || !payload.id) {
-        setError(payload.error ?? "Enter your name.");
-        return null;
-      }
-      const next = { id: payload.id, name: payload.name };
-      localStorage.setItem(GUEST_KEY, JSON.stringify(next));
-      setGuest(next);
-      setName(next.name);
-      return next;
-    } catch {
-      setError("Couldn’t load the album. Try again.");
-      return null;
-    } finally {
-      setSavingName(false);
-    }
-  }
-
-  function logOut() {
-    tabRequest.current++;
-    tabTransition.current?.skipTransition();
-    localStorage.removeItem(GUEST_KEY);
-    sessionStorage.removeItem(STAY_KEY);
-    setGuest(null);
-    setAtHome(false);
-    setName("");
-    setCapturing(null);
-    setLoggingIn(false);
-    setTab("event");
-    setPostedId(null);
-    setCamera(null);
-    setError(null);
-  }
-
-  async function logIn(event: React.FormEvent) {
-    event.preventDefault();
-    const trimmed = name.trim().replace(/\s+/g, " ");
-    if (!trimmed) {
-      setError("Enter your name.");
-      return;
-    }
-    setSavingName(true);
-    setError(null);
-    try {
-      const response = await fetch(`/api/guests?name=${encodeURIComponent(trimmed)}`, { cache: "no-store" });
-      const payload = (await response.json()) as GuestSession & { error?: string };
-      if (!response.ok || !payload.id) {
-        setError(payload.error ?? "We couldn’t find that name. Enter the name you used when you joined.");
+      const result = await response.json();
+      if (!response.ok) {
+        setNameError(result.error ?? "Couldn’t save your name. Try again.");
         return;
       }
-      const next = { id: payload.id, name: payload.name };
-      localStorage.setItem(GUEST_KEY, JSON.stringify(next));
-      setGuest(next);
-      setName(next.name);
-      sessionStorage.removeItem(STAY_KEY);
-      setLoggingIn(false);
-      setAtHome(true);
+      setGuest(result);
+      setName(result.name);
+      if (pending === "quest") setTab("quest");
+      else setCamera(QUESTS.find((quest) => quest.custom) ?? null);
+      setPending(null);
+      void load().catch(() => undefined);
     } catch {
-      setError("Couldn’t load the album. Try again.");
+      setNameError("Couldn’t reach the album. Try again.");
     } finally {
+      setChallengeToken("");
+      setChallengeAttempt((value) => value + 1);
       setSavingName(false);
     }
   }
 
-  async function saveName(event: React.FormEvent) {
-    event.preventDefault();
-    if (!name.trim() || !selfie) return;
-    const saved = await claimName();
-    if (!saved) return;
-    sessionStorage.removeItem(STAY_KEY);
-    setAtHome(true);
-  }
-
-  async function beginSelfie() {
-    if (!name.trim()) {
-      setError("Enter your name.");
-      return;
+  async function forgetGuest() {
+    try {
+      const response = await fetch("/api/guests", { method: "DELETE" });
+      if (!response.ok) throw new Error();
+      setGuest(null);
+      setName("");
+      setPostedId(null);
+      setTab("event");
+    } catch {
+      setError("Couldn’t forget this device. Try again.");
     }
-    const saved = await claimName();
-    if (!saved) return;
-    sessionStorage.setItem(STAY_KEY, "1");
-    startTransition(() => setCapturing("selfie"));
-  }
-
-  if (booting) return <main className="festive-stage min-h-dvh" />;
-
-  if (showSelfieCamera && guest) {
-    return (
-      <main data-guest-viewport className="flex h-dvh flex-col bg-black">
-        <CaptureStage
-          guestId={guest.id}
-          facing="user"
-          quest={SELFIE}
-          photoOnly
-          onClose={() => startTransition(() => setCapturing(null))}
-          onSaved={(submission) => {
-            showPostedSubmission(submission);
-            startTransition(() => setCapturing(null));
-          }}
-        />
-      </main>
-    );
-  }
-
-  if (!atHome || !guest) {
-    if (loggingIn) {
-      return (
-        <main className="festive-stage flex min-h-dvh flex-col px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <Card className="festive-panel m-auto w-full max-w-sm rounded-none ring-0">
-            <CardHeader className="mx-4 border-b-4 border-double border-[var(--wedding-gold)] px-0 pb-4 text-center">
-              <h1 className="festive-heading text-2xl">Already joined the party?</h1>
-              <CardDescription>Enter the name you used when you joined.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form className="flex flex-col gap-4" onSubmit={(event) => void logIn(event)}>
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="guest-name">Your name</Label>
-                  <Input
-                    id="guest-name"
-                    className="h-12 border-input bg-background text-base"
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                    autoComplete="given-name"
-                    autoCapitalize="words"
-                    enterKeyHint="done"
-                    maxLength={24}
-                  />
-                </div>
-                {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-                <div className="flex items-center justify-between">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="min-h-11"
-                    onClick={() => {
-                      setLoggingIn(false);
-                      setError(null);
-                    }}
-                  >
-                    Back
-                  </Button>
-                  <Button type="submit" className="festive-action min-h-11" disabled={!name.trim() || savingName}>
-                    {savingName ? "Logging in…" : "Log in"}
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
-        </main>
-      );
-    }
-
-    return (
-      <main className="festive-stage flex min-h-dvh flex-col px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <div className="festive-panel m-auto w-full max-w-sm rounded-none p-5">
-          <div className="mb-5 border-b-4 border-double border-[var(--wedding-gold)] pb-4 text-center">
-            <p className="festive-heading text-xl leading-tight">Anston &amp; Gayathri</p>
-            <h1 className="festive-heading mt-1 text-[clamp(1.65rem,7vw,2.25rem)] leading-tight">
-              Join the wedding album
-            </h1>
-          </div>
-          <form className="flex flex-col gap-5" onSubmit={(event) => void saveName(event)}>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="guest-name">Your name</Label>
-              <Input
-                id="guest-name"
-                className="h-12 border-input bg-background px-3 text-base shadow-none"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                autoComplete="given-name"
-                autoCapitalize="words"
-                enterKeyHint="done"
-                maxLength={24}
-              />
-            </div>
-            {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-            <div className="flex items-center gap-4 border-y border-border py-4">
-              {selfie ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img className="festive-print size-20 shrink-0 -rotate-6 border-[5px] border-b-[11px] border-[var(--wedding-paper)] object-cover" src={selfie.url} alt="Your outfit selfie" />
-              ) : (
-                <span className="festive-print grid size-20 shrink-0 -rotate-6 place-items-center border-[5px] border-b-[11px] border-[var(--wedding-paper)] bg-[var(--wedding-hibiscus)] text-primary"><Camera aria-hidden="true" /></span>
-              )}
-              <div>
-                <h2 className="festive-heading text-xl">Outfit selfie</h2>
-                <p className="text-sm text-muted-foreground">Your selfie and shared photos may appear on the Wall and on the wedding screen.</p>
-                {!selfie && (
-                  <Button type="button" variant="link" className="mt-1 min-h-11 px-0 underline" disabled={savingName} onClick={() => void beginSelfie()}>
-                    Take a selfie
-                  </Button>
-                )}
-              </div>
-            </div>
-            <Button type="submit" className="festive-action h-12 w-full rounded-full" disabled={!name.trim() || !selfie || savingName}>
-              {savingName ? "Joining…" : "Join the album"} <ArrowRightIcon />
-            </Button>
-            <p className="text-sm text-muted-foreground">
-              Already joined the party?{" "}
-              <Button
-                type="button"
-                variant="link"
-                className="min-h-11 px-1 underline"
-                onClick={() => {
-                  setLoggingIn(true);
-                  setError(null);
-                }}
-              >
-                Log in
-              </Button>
-            </p>
-          </form>
-        </div>
-      </main>
-    );
   }
 
   if (!state) {
@@ -419,11 +232,12 @@ export function GuestApp() {
     );
   }
 
-  const profile = (
-    <GuestProfile name={guest.name} selfieUrl={selfie?.url} onLogout={() => { if (!posting) logOut(); }} />
+  const profile = guest && (
+    <GuestProfile name={guest.name} selfieUrl={selfie?.url} onLogout={() => { if (!posting) void forgetGuest(); }} />
   );
 
   function openWallCamera() {
+    if (!guest) { setPending("camera"); return; }
     setCamera(QUESTS.find((quest) => quest.custom) ?? null);
   }
 
@@ -436,7 +250,6 @@ export function GuestApp() {
       <div data-guest-tab-panel className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {camera ? (
           <CaptureStage
-            guestId={guest.id}
             quest={camera}
             onClose={() => setCamera(null)}
             onSendingChange={setPosting}
@@ -483,6 +296,24 @@ export function GuestApp() {
           </>
         )}
       </div>
+      {!camera && error && <p role="alert" className="px-4 py-2 text-sm">{error}</p>}
+      {pending && <dialog ref={dialog} aria-labelledby="guest-name-title"
+        onCancel={(event) => { if (savingName) event.preventDefault(); }}
+        onClose={() => { setPending(null); setNameError(""); setChallengeToken(""); }}
+        className="festive-panel m-auto w-[min(90vw,24rem)] p-5 backdrop:bg-black/65">
+        <form className="grid gap-4" onSubmit={enterName}>
+          <h2 id="guest-name-title" className="festive-heading text-2xl">What’s your name?</h2>
+          <Label htmlFor="guest-name">Your name on the Wall</Label>
+          <Input id="guest-name" value={name} onChange={(event) => setName(event.target.value)} autoComplete="given-name" maxLength={24} required />
+          <label className="flex items-center gap-2"><input type="checkbox" checked={returning} onChange={(event) => { setReturning(event.target.checked); setNameError(""); }} /> I’ve played before</label>
+          <GuestChallenge key={challengeAttempt} onToken={setChallengeToken} />
+          {nameError && <p role="alert">{nameError}</p>}
+          <div className="flex justify-between">
+            <Button type="button" variant="ghost" disabled={savingName} onClick={() => dialog.current?.close()}>Cancel</Button>
+            <Button type="submit" disabled={savingName || !name.trim() || Boolean(challengeSiteKey && !challengeToken)}>{savingName ? "One moment…" : "Continue"}</Button>
+          </div>
+        </form>
+      </dialog>}
       {!camera && <GuestNav tab={tab} onChange={changeTab} />}
     </main>
   );

@@ -1,45 +1,57 @@
-import { atRequest, json } from "@/lib/server/http";
-import { createGuest, findGuestByName, isUuid, renameGuest } from "@/lib/server/store";
+import { checkGuestChallenge } from "@/lib/server/challenge";
+import type { NextRequest } from "next/server";
+import { atRequest, json, limited, readObject, sameOrigin } from "@/lib/server/http";
+import { createGuest, findGuestByName, guestAccount, renameGuest } from "@/lib/server/store";
+import { endGuestSession, guestId, guestResponse } from "@/lib/server/guest";
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   await atRequest();
-  const name = cleanName(new URL(request.url).searchParams.get("name"));
-  if (!name) return json({ error: "Enter your name." }, 400);
-  const guest = await findGuestByName(name);
-  if (!guest) return json({ error: "We couldn’t find that name. Enter the name you used when you joined." }, 404);
-  return json(guest);
+  const id = guestId(request);
+  const guest = id && await guestAccount(id);
+  if (!guest) return json({ error: "Log in to continue." }, 401);
+  return guestResponse({ id: guest.id, name: guest.name });
 }
 
-export async function POST(request: Request) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return json({ error: "Try that again." }, 400);
+export async function POST(request: NextRequest) {
+  if (!sameOrigin(request)) return json({ error: "Request origin is not allowed." }, 403);
+  const body = await readObject(request);
+  const name = cleanName(body?.name);
+  if (!name) return json({ error: "Enter a valid name." }, 400);
+  const login = body?.returning === true;
+  const limit = await limited(login ? "guest-login" : "guest-registration", 60, login ? 120 : 60);
+  if (limit) return limit;
+  const challenge = await checkGuestChallenge(body?.challengeToken);
+  if (challenge) return challenge;
+  if (login) {
+    const accountLimit = await limited(`guest-login:${name.toLowerCase()}`, 300, 10);
+    if (accountLimit) return accountLimit;
+    const match = await findGuestByName(name);
+    if (!match) return json({ error: "No guest found with that name. Check the spelling or untick the box to join." }, 404);
+    return guestResponse(match);
   }
-  const name = cleanName((body as { name?: unknown }).name);
-  if (!name) return json({ error: "Enter your name." }, 400);
-  if (await findGuestByName(name)) return json({ error: "That name is already in use. Log in if it’s yours, or try adding your surname." }, 409);
-  const guest = await createGuest(name);
-  return json(guest, 201);
-}
-
-export async function PATCH(request: Request) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return json({ error: "Try that again." }, 400);
-  }
-  const id = (body as { id?: unknown }).id;
-  const name = cleanName((body as { name?: unknown }).name);
-  if (typeof id !== "string" || !isUuid(id)) return json({ error: "We don't have your name. Enter it again." }, 400);
-  if (!name) return json({ error: "Enter your name." }, 400);
   const existing = await findGuestByName(name);
-  if (existing && existing.id !== id) return json({ error: "That name is already in use. Log in if it’s yours, or try adding your surname." }, 409);
+  const guest = existing ? null : await createGuest(name);
+  if (!guest) return json({ error: "That name is taken. Tick “I’ve played before” if it’s yours, or add your surname." }, 409);
+  return guestResponse(guest, 201);
+}
+
+export async function PATCH(request: NextRequest) {
+  if (!sameOrigin(request)) return json({ error: "Request origin is not allowed." }, 403);
+  const id = guestId(request);
+  if (!id) return json({ error: "Log in to continue." }, 401);
+  const limit = await limited(`guest-rename:${id}`, 60, 10);
+  if (limit) return limit;
+  const name = cleanName((await readObject(request))?.name);
+  if (!name) return json({ error: "Enter a valid name." }, 400);
+  const existing = await findGuestByName(name);
+  if (existing && existing.id !== id) return json({ error: "That name is already in use." }, 409);
   const guest = await renameGuest(id, name);
-  if (!guest) return json({ error: "We don't have your name. Enter it again." }, 404);
-  return json(guest);
+  return guest ? json(guest) : json({ error: "That guest account could not be updated." }, 409);
+}
+
+export function DELETE(request: NextRequest) {
+  if (!sameOrigin(request)) return json({ error: "Request origin is not allowed." }, 403);
+  return endGuestSession();
 }
 
 function cleanName(value: unknown): string | null {

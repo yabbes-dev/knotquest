@@ -6,7 +6,7 @@ import { questById, type QuestKind } from "@/content/event";
 import { PHOTO_DWELL, photoSeconds } from "@/lib/dwell";
 
 const BUCKET = "knotquest";
-const SIGNED_URL_SECONDS = 60 * 60 * 2;
+const SIGNED_URL_SECONDS = 60;
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -148,9 +148,24 @@ export async function findGuestByName(name: string): Promise<StoredGuest | null>
   return match ? { id: match.id, name: match.name } : null;
 }
 
-export async function createGuest(name: string): Promise<StoredGuest> {
+export async function consumeLimit(scope: string, seconds: number, attempts: number) {
+  const { data, error } = await supabase().rpc("consume_request_limit", {
+    scope_key: scope, window_seconds: seconds, max_attempts: attempts,
+  });
+  fail(error);
+  return data === true;
+}
+
+export async function guestAccount(id: string) {
+  const { data, error } = await supabase().from("guests").select("id, name").eq("id", id).maybeSingle();
+  fail(error);
+  return data as StoredGuest | null;
+}
+
+export async function createGuest(name: string): Promise<StoredGuest | null> {
   const guest = { id: randomUUID(), name };
   const { error } = await supabase().from("guests").insert(guest);
+  if (error?.code === "23505") return null;
   fail(error);
   return guest;
 }
@@ -158,10 +173,9 @@ export async function createGuest(name: string): Promise<StoredGuest> {
 export async function renameGuest(id: string, name: string): Promise<StoredGuest | null> {
   const db = supabase();
   const guest = await db.from("guests").update({ name }).eq("id", id).select("id, name").maybeSingle();
+  if (guest.error?.code === "23505") return null;
   fail(guest.error);
   if (!guest.data) return null;
-  const submissions = await db.from("submissions").update({ guest_name: name }).eq("guest_id", id);
-  fail(submissions.error);
   return guest.data as StoredGuest;
 }
 
@@ -213,18 +227,29 @@ export async function saveSubmission(input: {
   }
 
   const mime = input.type.split(";")[0]?.trim().toLowerCase() ?? "";
-  const photoExt = PHOTO_EXT[mime];
-  const videoExt = mime === "video/webm" && isMp4Video(input.bytes) ? ".mp4" : VIDEO_EXT[mime];
+  const photoExt = Object.hasOwn(PHOTO_EXT, mime) ? PHOTO_EXT[mime] : undefined;
+  const videoExt = mime === "video/webm" && isMp4Video(input.bytes) ? ".mp4"
+    : Object.hasOwn(VIDEO_EXT, mime) ? VIDEO_EXT[mime] : undefined;
+  if (photoExt) {
+    const bytes = Buffer.from(input.bytes);
+    const valid = photoExt === ".jpg" ? bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))
+      : photoExt === ".png" ? bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+      : bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP";
+    if (!valid) return { ok: false, error: "This photo format couldn’t be verified.", status: 400 };
+  }
   if (!photoExt && !videoExt) {
     return { ok: false, error: "That file isn't a photo or a video.", status: 400 };
   }
-  if ((videoExt === ".mp4" && !isMp4Video(input.bytes)) || (videoExt === ".webm" && !isWebmVideo(input.bytes))) {
+  if (((videoExt === ".mp4" || videoExt === ".mov") && !isMp4Video(input.bytes)) || (videoExt === ".webm" && !isWebmVideo(input.bytes))) {
     return { ok: false, error: "This video file can’t be read. Try recording it again.", status: 400 };
   }
   const ext = photoExt ?? videoExt ?? ".jpg";
   const kind: QuestKind = photoExt ? "photo" : "video";
   if (quest.kind === "video" && kind !== "video") {
     return { ok: false, error: "Record a video for this Bingo card.", status: 400 };
+  }
+  if (quest.id === "ootd" && kind !== "photo") {
+    return { ok: false, error: "Take a photo for your outfit selfie.", status: 400 };
   }
   const db = supabase();
 
@@ -249,10 +274,10 @@ export async function saveSubmission(input: {
   fail(existing.error);
 
   const id = existing.data?.id ?? randomUUID();
-  const storagePath = `${id}${ext}`;
+  const storagePath = `${randomUUID()}${ext}`;
   const uploaded = await db.storage.from(BUCKET).upload(storagePath, new Uint8Array(input.bytes), {
     contentType: contentTypeFor(ext),
-    upsert: true,
+    upsert: false,
   });
   fail(uploaded.error);
 
@@ -263,21 +288,24 @@ export async function saveSubmission(input: {
     quest_id: quest.id,
     kind,
     storage_path: storagePath,
-    hidden: existing.data?.hidden ?? false,
     prompt,
     created_at: new Date().toISOString(),
   };
   const saved = existing.data
-    ? await db.from("submissions").update(row).eq("id", id)
-    : await db.from("submissions").insert(row);
-  fail(saved.error);
+    ? await db.from("submissions").update(row).eq("id", id).eq("storage_path", existing.data.storage_path).select().maybeSingle()
+    : await db.from("submissions").insert(row).select().single();
+  if (saved.error || !saved.data) {
+    await db.storage.from(BUCKET).remove([storagePath]);
+    if (saved.error && saved.error.code !== "23505") fail(saved.error);
+    return { ok: false, error: "This post changed while uploading. Try again.", status: 409 };
+  }
 
   const previous = existing.data?.storage_path;
   if (previous && previous !== storagePath) {
     await db.storage.from(BUCKET).remove([previous]);
   }
 
-  return { ok: true, submission: toSubmission(row) };
+  return { ok: true, submission: toSubmission(saved.data as SubmissionRow) };
 }
 
 async function signedUrl(storagePath: string): Promise<string | null> {
@@ -288,14 +316,21 @@ async function signedUrl(storagePath: string): Promise<string | null> {
   return data.signedUrl;
 }
 
-export async function mediaUrl(id: string): Promise<string | null> {
+export async function mediaUrl(id: string, host: boolean, viewer: string | null): Promise<string | null> {
   if (!isUuid(id)) return null;
   const { data, error } = await supabase()
     .from("submissions")
-    .select("storage_path")
+    .select("storage_path, hidden, quest_id, guest_id")
     .eq("id", id)
     .maybeSingle();
   fail(error);
   if (!data?.storage_path) return null;
+  if (!host && data.hidden) return null;
+  if (!host && data.quest_id === "ootd" && data.guest_id !== viewer) {
+    const { data: visible, error: lookupError } = await supabase().from("submissions")
+      .select("id").eq("guest_id", data.guest_id).eq("hidden", false).neq("quest_id", "ootd").limit(1);
+    fail(lookupError);
+    if (!visible?.length) return null;
+  }
   return signedUrl(data.storage_path);
 }

@@ -14,7 +14,6 @@ const MAX_SECONDS = 8;
 type Stage = "starting" | "live" | "recording" | "review" | "sending";
 
 export function CaptureStage({
-  guestId,
   onSaved,
   facing = "environment",
   quest,
@@ -22,7 +21,6 @@ export function CaptureStage({
   onClose,
   onSendingChange,
 }: {
-  guestId: string;
   onSaved: (submission: Submission) => void;
   facing?: "user" | "environment";
   quest: Quest;
@@ -351,7 +349,6 @@ export function CaptureStage({
     setStage("sending");
     setError(null);
     const body = new FormData();
-    body.set("guestId", guestId);
     body.set("questId", quest.id);
     if (quest.custom) body.set("prompt", line);
     const type = blob.type.split(";")[0] ?? "";
