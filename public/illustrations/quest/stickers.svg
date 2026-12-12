@@ -76,4 +76,14 @@
     <use href="#shirt" transform="translate(37 34) rotate(-10)"/>
     <use href="#shirt" transform="translate(81 46) rotate(11)"/>
   </symbol>
+  <symbol id="snap" viewBox="0 0 120 80">
+    <g transform="rotate(-8 60 40)" stroke="#43171c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="28" y="34" width="64" height="35" rx="5" fill="#ef537b"/>
+      <path d="M29 30 88 13l4 12-61 16Z" fill="#ffb747"/>
+      <path d="m41 27 9 9m7-14 9 9m7-14 9 9" stroke="#fff1cb" stroke-width="4"/>
+      <path d="m43 52 3-3 3 3m17 0 3-3 3 3" fill="none"/>
+      <path d="M51 56h14q-7 12-14 0Z" fill="#fff1cb"/>
+    </g>
+    <path d="m103 26 6-7m-6 15 9-1M15 45l-6-4" fill="none" stroke="#fff1cb" stroke-width="4" stroke-linecap="round"/>
+  </symbol>
 </svg>

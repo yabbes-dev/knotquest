@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { animate } from "animejs";
 import "./quest-album.css";
 import { Camera, Check, Flower, Play, X } from "lucide-react";
@@ -24,8 +24,9 @@ const colours: Record<string, string> = {
   "dance-move": "#ffbf5b", "matching-outfits": "#f7a6ce",
 };
 
-export function GuestQuests({ mine, onCapture, onDeleted, postedId }: {
+export function GuestQuests({ mine, onCapture, onDeleted, postedId, profile }: {
   postedId: string | null;
+  profile: ReactNode;
   mine: ReadonlyMap<string, Submission>;
   onDeleted: (id: string) => void;
   onCapture: (quest: Quest) => void;
@@ -74,7 +75,10 @@ export function GuestQuests({ mine, onCapture, onDeleted, postedId }: {
     <>
       <section className="quest-album" aria-labelledby="bingo-title">
       <header className="guest-page-title">
-        <h1 id="bingo-title">Bingo!</h1>
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center">
+          <h1 id="bingo-title" className="col-start-2">Bingo!</h1>
+          <div className="col-start-3 flex justify-end">{profile}</div>
+        </div>
         <p className="mt-2 font-sans text-xs font-medium tracking-normal">Complete any 5 prompts to win a personalised gift.</p>
         <div
           className="bingo-progress"

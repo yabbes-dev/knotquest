@@ -8,6 +8,8 @@ export type Quest = {
   custom?: boolean;
 };
 
+export const SNAP: Quest = { id: "snap", prompt: "", kind: "photo" };
+
 export const SELFIE: Quest = {
   id: "ootd",
   prompt: "Take a selfie in your wedding outfit.",
@@ -37,6 +39,7 @@ export const QUEST_ART: Record<string, string> = {
 };
 
 export function questById(id: string): Quest | null {
+  if (id === SNAP.id) return SNAP;
   if (id === SELFIE.id) return SELFIE;
   return QUESTS.find((quest) => quest.id === id) ?? null;
 }

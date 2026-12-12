@@ -15,12 +15,14 @@ type Stage = "starting" | "live" | "recording" | "review" | "sending";
 
 export function CaptureStage({
   onSaved,
+  onCaptured,
   facing = "environment",
   quest,
   photoOnly = false,
   onClose,
   onSendingChange,
 }: {
+  onCaptured?: (blob: Blob, kind: "photo" | "video") => void;
   onSaved: (submission: Submission) => void;
   facing?: "user" | "environment";
   quest: Quest;
@@ -208,6 +210,10 @@ export function CaptureStage({
     const element = videoRef.current;
     if (element) element.srcObject = null;
     stopStream();
+    if (onCaptured) {
+      onCaptured(blob, kind);
+      return;
+    }
     setPreviewBlob(blob);
     setProgress(0);
     setStage("review");
@@ -381,7 +387,7 @@ export function CaptureStage({
       className="pointer-events-none relative mx-auto grid w-full max-w-md grid-cols-[1fr_auto_1fr] items-center px-4 pt-2"
       onPointerDown={(event) => event.stopPropagation()}
     >
-      {!photoOnly && (!reviewing || !quest.custom) ? (
+      {!onCaptured && !photoOnly && (!reviewing || !quest.custom) ? (
         <p
           data-capture-prompt
           className="pointer-events-none absolute inset-x-0 bottom-[calc(100%+var(--capture-height,100dvh)*0.1)] z-10 bg-linear-to-b from-transparent via-black/55 to-transparent px-3 py-5 text-center text-[1.65rem] leading-none text-white [text-shadow:0_1px_3px_#000]"

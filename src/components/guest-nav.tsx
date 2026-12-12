@@ -1,12 +1,12 @@
 "use client";
 
-import { CalendarDays, Images, ListChecks } from "lucide-react";
+import { Camera, Images, ListChecks } from "lucide-react";
 
-export type GuestTab = "event" | "quest" | "wall";
+export type GuestTab = "quest" | "snap" | "wall";
 
 const tabs = [
-  { id: "event", label: "Event", Icon: CalendarDays },
   { id: "quest", label: "Bingo!", Icon: ListChecks },
+  { id: "snap", label: "Snap!", Icon: Camera },
   { id: "wall", label: "Wall", Icon: Images },
 ] as const;
 

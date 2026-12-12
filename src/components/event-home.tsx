@@ -1,18 +1,17 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import Image from "next/image";
-import { Camera, Sparkle } from "lucide-react";
+import { Sparkle } from "lucide-react";
 
-export function EventHome({ profile, onOpenCamera }: { profile: ReactNode; onOpenCamera: () => void }) {
+import { Button } from "@/components/ui/button";
+
+export function EventHome({ onEnter }: { onEnter: () => void }) {
   const [showingSchedule, setShowingSchedule] = useState(false);
 
   const [hasSeenSchedule, setHasSeenSchedule] = useState(false);
 
   return (
     <div className="event-stage relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none px-5 pb-3">
-      <header className="guest-page-title grid shrink-0 grid-cols-[1fr_auto_1fr] items-center">
-        <h1 className="col-start-2">Event</h1>
-        <div className="col-start-3 flex justify-end">{profile}</div>
-      </header>
+      <h1 className="guest-page-title shrink-0">Welcome</h1>
       <div className="event-stage__album relative mx-auto my-auto grid shrink-0 place-items-center py-5">
         <span className="event-sparkles" aria-hidden="true">
           <Sparkle className="absolute left-0 top-1 size-4" />
@@ -67,16 +66,9 @@ export function EventHome({ profile, onOpenCamera }: { profile: ReactNode; onOpe
         </button>
         {!hasSeenSchedule && <p className="relative mt-3 text-center text-sm">Tap the photo for the schedule</p>}
       </div>
-      <button
-        type="button"
-        onClick={onOpenCamera}
-        className="grid shrink-0 justify-items-center gap-1.5 self-center rounded-lg px-3 text-center text-sm font-medium focus-visible:outline-2"
-      >
-        <span className="ticket-action ticket-action--primary ticket-action--icon ticket-action--camera grid size-11 place-items-center">
-          <Camera aria-hidden="true" size={20} />
-        </span>
-        <span>Post to the Wall</span>
-      </button>
+      <Button type="button" onClick={onEnter} className="shrink-0 self-center">
+        Let’s go
+      </Button>
     </div>
   );
 }

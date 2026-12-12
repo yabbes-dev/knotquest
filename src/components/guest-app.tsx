@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Camera } from "lucide-react";
+import { Camera, Send } from "lucide-react";
 import { GuestChallenge, challengeSiteKey } from "@/components/guest-challenge";
 import { CaptureStage } from "@/components/capture-stage";
 import { EventHome } from "@/components/event-home";
@@ -14,19 +14,21 @@ import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { QUESTS, SELFIE, type Quest } from "@/content/event";
+import { QUESTS, SELFIE, SNAP, type Quest } from "@/content/event";
 import { gsap, motionAllowed, useGSAP } from "@/lib/guest-motion";
 import { cn } from "@/lib/utils";
 import type { EveningState, GuestSession, Submission } from "@/lib/types";
 import "@/app/guest-transitions.css";
+import "./quest-album.css";
 
-const TAB_ORDER: GuestTab[] = ["event", "quest", "wall"];
+const TAB_ORDER = ["welcome", "quest", "snap", "wall"] as const;
+const WELCOME_STORAGE_KEY = "knotquest:welcome-seen";
 
 export function GuestApp() {
   const [booting, setBooting] = useState(true);
   const [guest, setGuest] = useState<GuestSession | null>(null);
   const [state, setState] = useState<EveningState | null>(null);
-  const [pending, setPending] = useState<"quest" | "camera" | null>(null);
+  const [pending, setPending] = useState<"quest" | "camera" | "snap" | Quest | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [returning, setReturning] = useState(false);
   const [nameError, setNameError] = useState("");
@@ -38,9 +40,14 @@ export function GuestApp() {
   const [challengeToken, setChallengeToken] = useState("");
   const [challengeAttempt, setChallengeAttempt] = useState(0);
   const [savingName, setSavingName] = useState(false);
-  const [tab, setTab] = useState<GuestTab>("event");
+  const [tab, setTab] = useState<GuestTab | "welcome">("welcome");
 
   const [camera, setCamera] = useState<Quest | null>(null);
+  const [snap, setSnap] = useState<{ blob: Blob; kind: "photo" | "video"; url: string } | null>(null);
+  const [snapError, setSnapError] = useState("");
+  useEffect(() => {
+    return () => { if (snap) URL.revokeObjectURL(snap.url); };
+  }, [snap]);
   const [posting, setPosting] = useState(false);
   const [postedId, setPostedId] = useState<string | null>(null);
   const guestScroll = useRef<HTMLDivElement>(null);
@@ -52,6 +59,7 @@ export function GuestApp() {
       setPending("quest");
       return;
     }
+    if (posting) return;
     const request = ++tabRequest.current;
     tabTransition.current?.skipTransition();
     if (next === tab) return;
@@ -130,6 +138,11 @@ export function GuestApp() {
     let stop = false;
     async function restore() {
       try {
+        if (window.localStorage.getItem(WELCOME_STORAGE_KEY) === "true") setTab("quest");
+      } catch {
+        // The welcome screen still works when storage is disabled.
+      }
+      try {
         const response = await fetch("/api/guests", { cache: "no-store" });
         if (response.ok && !stop) {
           const saved = await response.json() as GuestSession;
@@ -194,6 +207,8 @@ export function GuestApp() {
       setGuest(result);
       setName(result.name);
       if (pending === "quest") setTab("quest");
+      else if (pending && typeof pending === "object") setCamera(pending);
+      else if (pending === "snap") setCamera(SNAP);
       else setCamera(QUESTS.find((quest) => quest.custom) ?? null);
       setPending(null);
       void load().catch(() => undefined);
@@ -211,9 +226,11 @@ export function GuestApp() {
       const response = await fetch("/api/guests", { method: "DELETE" });
       if (!response.ok) throw new Error();
       setGuest(null);
+      setSnap(null);
+      setSnapError("");
       setName("");
       setPostedId(null);
-      setTab("event");
+      setTab("quest");
     } catch {
       setError("Couldn’t forget this device. Try again.");
     }
@@ -236,6 +253,43 @@ export function GuestApp() {
     <GuestProfile name={guest.name} selfieUrl={selfie?.url} onLogout={() => { if (!posting) void forgetGuest(); }} />
   );
 
+  function openSnapCamera() {
+    if (!guest) { setPending("snap"); return; }
+    setCamera(SNAP);
+  }
+
+  async function sendSnap() {
+    if (!snap || posting) return;
+    setPosting(true);
+    setSnapError("");
+    try {
+      const body = new FormData();
+      body.set("questId", SNAP.id);
+      body.set("file", snap.blob, "snap");
+      const response = await fetch("/api/submissions", { method: "POST", body });
+      if (!response.ok) throw new Error();
+      const submission: Submission = await response.json();
+      showPostedSubmission(submission);
+      setPostedId(submission.id);
+      setSnap(null);
+      setTab("wall");
+    } catch {
+      setSnapError("Couldn’t send your snap. Try again.");
+    } finally {
+      setPosting(false);
+    }
+  }
+
+  function enterAlbum() {
+    try {
+      window.localStorage.setItem(WELCOME_STORAGE_KEY, "true");
+    } catch {
+      // Guests can still enter the album for this visit.
+    }
+    setTab("quest");
+    if (!guest) setPending("quest");
+  }
+
   function openWallCamera() {
     if (!guest) { setPending("camera"); return; }
     setCamera(QUESTS.find((quest) => quest.custom) ?? null);
@@ -251,6 +305,11 @@ export function GuestApp() {
         {camera ? (
           <CaptureStage
             quest={camera}
+            onCaptured={camera.id === SNAP.id ? (blob, kind) => {
+              setSnap({ blob, kind, url: URL.createObjectURL(blob) });
+              setSnapError("");
+              setCamera(null);
+            } : undefined}
             onClose={() => setCamera(null)}
             onSendingChange={setPosting}
             onSaved={(submission) => {
@@ -258,11 +317,57 @@ export function GuestApp() {
               setPostedId(submission.id);
               if (guestScroll.current && tab === "wall") guestScroll.current.scrollTop = 0;
               setCamera(null);
-              if (tab === "event") changeTab("wall");
             }}
           />
-        ) : tab === "event" ? (
-          <EventHome profile={profile} onOpenCamera={openWallCamera} />
+        ) : tab === "snap" ? (
+          <section className="event-stage flex min-h-0 flex-1 flex-col items-center overflow-y-auto overscroll-none px-5 pb-3">
+            <h1 className="guest-page-title">Snap!</h1>
+            <div className="event-stage__album my-auto py-4">
+              {snap ? (
+                <figure className="quest-album-frame -rotate-2">
+                  <div className="quest-album-window bg-[var(--wedding-deep)]">
+                    {snap.kind === "video" ? (
+                      <video src={snap.url} className="absolute inset-0 size-full object-contain" controls playsInline aria-label="Snap preview" />
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={snap.url} alt="Snap preview" className="absolute inset-0 size-full object-contain" />
+                    )}
+                  </div>
+                  <div className="quest-album-footer" />
+                </figure>
+              ) : (
+                <button
+                  type="button"
+                  onClick={openSnapCamera}
+                  aria-label="Open camera. Ocha photoyil kittilla mister. Athinu video thanne edukkanam!"
+                  className="quest-album-frame -rotate-2 text-center text-[var(--wedding-ink)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--wedding-cream)]"
+                >
+                  <span className="quest-album-window bg-[#f7a6ce]">
+                    <span className="quest-album-prompt">
+                      <svg viewBox="0 0 120 80" aria-hidden="true">
+                        <use href="/illustrations/quest/stickers.svg#snap" />
+                      </svg>
+                      <span>Ocha photoyil kittilla mister</span>
+                      <span className="quest-album-description">Athinu video thanne edukkanam!</span>
+                    </span>
+                  </span>
+                  <span className="quest-album-footer" />
+                </button>
+              )}
+            </div>
+            {snap && (
+              <div className="flex shrink-0 flex-wrap justify-center gap-3">
+                <Button type="button" variant="outline" disabled={posting} onClick={openSnapCamera}>Retake</Button>
+                <Button type="button" disabled={posting} onClick={() => void sendSnap()}>
+                  <Send aria-hidden="true" />
+                  {posting ? "Posting…" : "Post to the Wall"}
+                </Button>
+              </div>
+            )}
+            {snapError && <p role="alert" className="mt-2 text-sm">{snapError}</p>}
+          </section>
+        ) : tab === "welcome" ? (
+          <EventHome onEnter={enterAlbum} />
         ) : (
           <>
             {tab === "wall" && <header className="guest-page-title shrink-0">
@@ -276,7 +381,10 @@ export function GuestApp() {
               {tab === "wall" ? (
                 <GuestGallery submissions={state.submissions} postedId={postedId} view="stack" />
               ) : (
-                <GuestQuests postedId={postedId} mine={mine} onCapture={setCamera} onDeleted={(id) => {
+                <GuestQuests postedId={postedId} mine={mine} profile={profile} onCapture={(quest) => {
+                  if (guest) setCamera(quest);
+                  else setPending(quest);
+                }} onDeleted={(id) => {
                   setState((current) => current && { ...current, submissions: current.submissions.filter((item) => item.id !== id) });
                 }} />
               )}
@@ -316,7 +424,7 @@ export function GuestApp() {
           </div>
         </form>
       </dialog>}
-      {!camera && <GuestNav tab={tab} onChange={changeTab} />}
+      {!camera && tab !== "welcome" && <GuestNav tab={tab} onChange={changeTab} />}
     </main>
   );
 }
