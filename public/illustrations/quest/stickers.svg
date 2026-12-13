@@ -76,14 +76,33 @@
     <use href="#shirt" transform="translate(37 34) rotate(-10)"/>
     <use href="#shirt" transform="translate(81 46) rotate(11)"/>
   </symbol>
-  <symbol id="snap" viewBox="0 0 120 80">
-    <g transform="rotate(-8 60 40)" stroke="#43171c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="28" y="34" width="64" height="35" rx="5" fill="#ef537b"/>
-      <path d="M29 30 88 13l4 12-61 16Z" fill="#ffb747"/>
-      <path d="m41 27 9 9m7-14 9 9m7-14 9 9" stroke="#fff1cb" stroke-width="4"/>
-      <path d="m43 52 3-3 3 3m17 0 3-3 3 3" fill="none"/>
-      <path d="M51 56h14q-7 12-14 0Z" fill="#fff1cb"/>
+  <symbol id="snap-photographer" viewBox="0 0 120 100">
+    <g stroke="#43171c" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+      <!-- The studio photographer, leaning out from behind his camera. -->
+      <path d="M37 92q1-18 17-22l13-5 17 1 11 5q12 4 15 21Z" fill="#e84f58"/>
+      <path d="m66 57-1 13 9 10 10-13-3-13" fill="#c47a50"/>
+      <path d="m65 66 9 14-9-3-6-8zm19-3-10 17 12-6 4-6" fill="#ff776a"/>
+      <path d="M74 81v9m18-9h9" fill="none"/>
+      <g transform="rotate(-8 76 41)">
+        <path d="M56 35q-7-3-5 7 1 6 6 7 3 12 13 17 7 4 15-3 10-9 10-29-1-15-21-15-17 1-18 16Z" fill="#d99562"/>
+        <path d="m55 32 2 15 4-8-1-9m28-3 5 10 2-10" fill="#332629"/>
+        <path d="M53 33q-3-12 5-19 1-8 12-7 12-3 19 4 6 4 7 13-22-2-43 9Z" fill="#545769"/>
+        <path d="M53 29q18-11 43-9l7 3q-2 5-13 4-20-1-37 7Z" fill="#383747"/>
+        <path d="m65 15 6-4m0 7 8-7" stroke="#ffe8aa"/>
+        <path d="m62 37 9 2m10-4 9-2" stroke-width="3.3"/>
+        <path d="M62 43q4-3 9 0m10-4q4-3 9-1" fill="#fff1cb"/>
+        <path d="M68 42v2m19-6v2m-11 0-2 9q2 3 6 0" fill="none"/>
+        <path d="M66 54q4-6 10-4 6-4 12 0l-2 2q-6-1-10 2-5-2-10 0Z" fill="#38272a" stroke-width="1"/>
+        <path d="m72 58 11-2" fill="none"/>
+      </g>
+      <!-- Bellows camera and the little flash glint. -->
+      <path d="m18 59 9-6 25 3 3 29-34 2Z" fill="#894656"/>
+      <path d="m25 58 4 26m4-28 4 28m4-27 4 26" fill="none"/>
+      <path d="m9 60 24-2 3 27-25 2Z" fill="#ffb747"/>
+      <circle cx="23" cy="72" r="8" fill="#324852"/>
+      <circle cx="25" cy="69" r="2" fill="#fff1cb" stroke="none"/>
+      <path d="m28 87-4 7m7-8 4 7" fill="none"/>
+      <path d="m19 39 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="#ffe59a" stroke-width="1.5"/>
     </g>
-    <path d="m103 26 6-7m-6 15 9-1M15 45l-6-4" fill="none" stroke="#fff1cb" stroke-width="4" stroke-linecap="round"/>
   </symbol>
 </svg>

@@ -5,8 +5,8 @@ import { Camera, Images, ListChecks } from "lucide-react";
 export type GuestTab = "quest" | "snap" | "wall";
 
 const tabs = [
-  { id: "quest", label: "Bingo!", Icon: ListChecks },
   { id: "snap", label: "Snap!", Icon: Camera },
+  { id: "quest", label: "Bingo!", Icon: ListChecks },
   { id: "wall", label: "Wall", Icon: Images },
 ] as const;
 

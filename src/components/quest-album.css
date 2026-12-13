@@ -56,6 +56,18 @@
   letter-spacing: normal;
 }
 
+.snap-card-window { container-type: inline-size; }
+.snap-card-window .quest-album-prompt {
+  gap: .5rem;
+  font-size: clamp(1.45rem, 12cqi, 2.4rem);
+}
+.snap-card-window .quest-album-description {
+  font-size: clamp(.875rem, 6.4cqi, 1.25rem);
+}
+
+.snap-card-window .snap-photographer { width: min(45cqi, 8rem); max-width: none; }
+
+
 .quest-album-footer { min-height: 1.65rem; display: grid; place-items: center; font-size: .72rem; font-weight: 600; }
 .quest-album-stamp { display: inline-flex; align-items: center; gap: .15rem; color: #33604e; transform: rotate(-5deg); }
 .quest-album-grid button:focus-visible { outline: 3px solid #ffdc84; }
