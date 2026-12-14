@@ -22,10 +22,6 @@ import "@/app/guest-transitions.css";
 import "./quest-album.css";
 
 const TAB_ORDER = ["welcome", "snap", "quest", "wall"] as const;
-const WELCOME_STORAGE_KEY = "knotquest:welcome-seen";
-
-const NAV_HINT_KEY = "knotquest:visited-bingo-or-wall";
-
 export function GuestApp() {
   const [booting, setBooting] = useState(true);
   const [guest, setGuest] = useState<GuestSession | null>(null);
@@ -43,18 +39,6 @@ export function GuestApp() {
   const [challengeAttempt, setChallengeAttempt] = useState(0);
   const [savingName, setSavingName] = useState(false);
   const [tab, setTab] = useState<GuestTab | "welcome">("welcome");
-
-  const [visitedOtherTab, setVisitedOtherTab] = useState(false);
-  function navigateTo(next: GuestTab) {
-    setTab(next);
-    if (next === "snap" || visitedOtherTab) return;
-    setVisitedOtherTab(true);
-    try {
-      localStorage.setItem(NAV_HINT_KEY, "true");
-    } catch {
-      // The hint stays dismissed for this session.
-    }
-  }
 
   const [camera, setCamera] = useState<Quest | null>(null);
   const [snap, setSnap] = useState<{ blob: Blob; kind: "photo" | "video"; url: string } | null>(null);
@@ -83,7 +67,7 @@ export function GuestApp() {
       if (tab === "wall") {
         setPostedId(null);
       }
-      navigateTo(next);
+      setTab(next);
     }
 
     if (typeof document.startViewTransition !== "function" || !window.matchMedia(motionAllowed).matches) {
@@ -152,12 +136,6 @@ export function GuestApp() {
     let stop = false;
     async function restore() {
       try {
-        setVisitedOtherTab(localStorage.getItem(NAV_HINT_KEY) === "true");
-        if (window.localStorage.getItem(WELCOME_STORAGE_KEY) === "true") setTab("snap");
-      } catch {
-        // The welcome screen still works when storage is disabled.
-      }
-      try {
         const response = await fetch("/api/guests", { cache: "no-store" });
         if (response.ok && !stop) {
           const saved = await response.json() as GuestSession;
@@ -221,7 +199,7 @@ export function GuestApp() {
       }
       setGuest(result);
       setName(result.name);
-      if (pending === "quest") navigateTo("quest");
+      if (pending === "quest") setTab("quest");
       else if (pending) setCamera(pending);
       setPending(null);
       void load().catch(() => undefined);
@@ -285,21 +263,12 @@ export function GuestApp() {
       showPostedSubmission(submission);
       setPostedId(submission.id);
       setSnap(null);
-      navigateTo("wall");
+      setTab("wall");
     } catch {
       setSnapError("Couldn’t send your snap. Try again.");
     } finally {
       setPosting(false);
     }
-  }
-
-  function enterAlbum() {
-    try {
-      window.localStorage.setItem(WELCOME_STORAGE_KEY, "true");
-    } catch {
-      // Guests can still enter the album for this visit.
-    }
-    setTab("snap");
   }
 
   return (
@@ -328,9 +297,10 @@ export function GuestApp() {
           />
         ) : tab === "snap" ? (
           <section className="event-stage flex min-h-0 flex-1 flex-col items-center overflow-y-auto overscroll-none px-5 pb-3">
-            <h1 className="guest-page-title">Snap!</h1>
-            {!snap && <p className="text-center text-base font-semibold">Swagatham! You’re at Anston &amp; Gayathri’s wedding.</p>}
+            <h1 className="guest-page-title">Swagatham</h1>
+            {!snap && <p className="text-center text-base font-semibold">You’re at Anston &amp; Gayathri’s wedding.</p>}
             <div className="event-stage__album my-auto py-4">
+              {!snap && <p className="mb-5 text-center text-sm">Take a photo or video, then choose whether to post it to the wedding Wall.</p>}
               {snap ? (
                 <figure className="quest-album-frame -rotate-2">
                   <div className="quest-album-window bg-[var(--wedding-deep)]">
@@ -350,7 +320,7 @@ export function GuestApp() {
                   aria-label="Tap to open camera. Ocha photoyil kittilla mister. Athinu video thanne edukkanam!"
                   className="quest-album-frame -rotate-2 text-center text-[var(--wedding-ink)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--wedding-cream)]"
                 >
-                  <span className="quest-album-window snap-card-window bg-[#f7a6ce]">
+                  <span className="quest-album-window snap-card-window bg-[var(--wedding-marigold)]">
                     <span className="quest-album-prompt">
                       <svg className="snap-photographer" viewBox="0 0 120 100" aria-hidden="true">
                         <use href="/illustrations/quest/stickers.svg#snap-photographer" />
@@ -366,14 +336,7 @@ export function GuestApp() {
                   </span>
                 </button>
               )}
-              {!snap && <p className="mt-5 text-center text-sm">Take a photo or video, then choose whether to post it to the wedding Wall.</p>}
             </div>
-            {!snap && !visitedOtherTab && (
-              <p className="max-w-xs text-center text-sm">
-                Need an idea? Try <button type="button" className="font-bold underline underline-offset-2" onClick={() => changeTab("quest")}>Bingo!</button>
-                {" "}Curious what everyone’s posting? Visit the <button type="button" className="font-bold underline underline-offset-2" onClick={() => changeTab("wall")}>Wall</button>.
-              </p>
-            )}
             {snap && (
               <div className="flex shrink-0 flex-wrap justify-center gap-3">
                 <Button type="button" variant="outline" disabled={posting} onClick={openSnapCamera}>Retake</Button>
@@ -386,7 +349,7 @@ export function GuestApp() {
             {snapError && <p role="alert" className="mt-2 text-sm">{snapError}</p>}
           </section>
         ) : tab === "welcome" ? (
-          <EventHome onEnter={enterAlbum} />
+          <EventHome onEnter={() => setTab("snap")} />
         ) : (
           <>
             {tab === "wall" && <header className="guest-page-title shrink-0">
